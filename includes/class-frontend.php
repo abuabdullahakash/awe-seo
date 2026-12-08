@@ -503,6 +503,12 @@ if ( ! class_exists( 'AWE_SEO_Frontend' ) ) {
 				$url = $settings['schema_logo'];
 			}
 
+			if ( '' === $url ) {
+				$url = AWE_SEO::get_site_fallback_image_url();
+			}
+
+			$url = AWE_SEO::normalize_scheme( $url );
+
 			return [
 				'url'    => $url,
 				'width'  => $width,

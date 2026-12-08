@@ -136,7 +136,7 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 
 			$clean['social_profiles'] = self::sanitize_url_lines( isset( $input['social_profiles'] ) ? wp_unslash( (string) $input['social_profiles'] ) : '' );
 
-			$booleans = [ 'noindex_search', 'noindex_date', 'noindex_author', 'redirect_attachments', 'auto_image_alt', 'smart_desc_fallback' ];
+			$booleans = [ 'noindex_search', 'noindex_date', 'noindex_author', 'redirect_attachments', 'auto_image_alt', 'smart_desc_fallback', 'delete_data_on_uninstall' ];
 			foreach ( $booleans as $key ) {
 				$clean[ $key ] = ! empty( $input[ $key ] ) ? '1' : '0';
 			}
@@ -227,7 +227,8 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 				$redirects = [];
 			}
 
-			$sitemap_url = home_url( '/wp-sitemap.xml' );
+			$sitemap_url   = home_url( '/wp-sitemap.xml' );
+			$fallback_logo = AWE_SEO::get_site_fallback_image_url();
 			?>
 			<div class="wrap awe-seo-wrap">
 				<h1>
@@ -309,7 +310,12 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 										<input type="url" id="awe-default-og" class="regular-text" name="<?php echo esc_attr( AWE_SEO_OPTION ); ?>[default_og_image]" value="<?php echo esc_attr( $settings['default_og_image'] ); ?>" placeholder="https://..." />
 										<button type="button" class="button awe-media-upload" data-target="#awe-default-og"><?php esc_html_e( 'Select Image', 'awe-seo' ); ?></button>
 									</div>
-									<p class="description"><?php esc_html_e( 'Used as fallback Open Graph / Twitter image when a post has no custom OG image or Featured Image (1200x630px recommended).', 'awe-seo' ); ?></p>
+									<p class="description">
+										<?php esc_html_e( 'Used as fallback Open Graph / Twitter image when a post has no custom OG image or Featured Image (1200x630px recommended).', 'awe-seo' ); ?>
+										<?php if ( '' === trim( (string) $settings['default_og_image'] ) && '' !== $fallback_logo ) : ?>
+											<br /><strong><?php esc_html_e( 'Active Auto-Fallback (Site Logo / Favicon):', 'awe-seo' ); ?></strong> <code><?php echo esc_html( $fallback_logo ); ?></code>
+										<?php endif; ?>
+									</p>
 								</td>
 							</tr>
 							<tr>
@@ -351,6 +357,9 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 										<input type="url" id="awe-schema-logo" class="regular-text" name="<?php echo esc_attr( AWE_SEO_OPTION ); ?>[schema_logo]" value="<?php echo esc_attr( $settings['schema_logo'] ); ?>" placeholder="https://..." />
 										<button type="button" class="button awe-media-upload" data-target="#awe-schema-logo"><?php esc_html_e( 'Select Image', 'awe-seo' ); ?></button>
 									</div>
+									<?php if ( '' === trim( (string) $settings['schema_logo'] ) && '' !== $fallback_logo ) : ?>
+										<p class="description"><strong><?php esc_html_e( 'Active Auto-Fallback (Site Logo / Favicon):', 'awe-seo' ); ?></strong> <code><?php echo esc_html( $fallback_logo ); ?></code></p>
+									<?php endif; ?>
 								</td>
 							</tr>
 							<tr>
@@ -416,6 +425,15 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 										<a href="<?php echo esc_url( $sitemap_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $sitemap_url ); ?></a>
 									</p>
 									<p class="description"><?php esc_html_e( 'AWE SEO automatically excludes any post or page marked "Noindex" from the WordPress XML sitemap with zero background cron overhead.', 'awe-seo' ); ?></p>
+								</td>
+							</tr>
+							<tr>
+								<th scope="row"><?php esc_html_e( 'Uninstall Data Retention', 'awe-seo' ); ?></th>
+								<td>
+									<label>
+										<input type="checkbox" name="<?php echo esc_attr( AWE_SEO_OPTION ); ?>[delete_data_on_uninstall]" value="1" <?php checked( $settings['delete_data_on_uninstall'], '1' ); ?> />
+										<?php esc_html_e( 'Delete all AWE SEO settings, post meta & redirects when plugin is deleted (leave UNCHECKED to keep your SEO data safe during reinstall/updates).', 'awe-seo' ); ?>
+									</label>
 								</td>
 							</tr>
 						</table>
@@ -521,7 +539,7 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 
 							<div class="awe-ai-step">
 								<h3><?php esc_html_e( 'Step 2 — Paste AI JSON Output, Preview & Apply All', 'awe-seo' ); ?></h3>
-								<textarea id="awe-ai-json-input" rows="8" class="large-text code" placeholder='{"posts":[{"id":123,"seo_title":"...","seo_description":"..."}],"images":[{"id":456,"alt_text":"..."}]}'></textarea>
+								<textarea id="awe-ai-json-input" rows="8" class="large-text code" placeholder='{"site_settings":{"home_title":"...","home_description":"...","schema_type":"person","schema_name":"...","social_profiles":["https://..."]},"posts":[{"id":123,"seo_title":"...","seo_description":"..."}],"images":[{"id":456,"alt_text":"..."}]}'></textarea>
 								<p class="awe-ai-btn-row">
 									<button type="button" class="button button-secondary" id="awe-ai-preview-btn"><?php esc_html_e( 'Preview Changes', 'awe-seo' ); ?></button>
 									<button type="button" class="button button-primary" id="awe-ai-apply-btn" disabled="disabled"><?php esc_html_e( 'Apply All Changes', 'awe-seo' ); ?></button>

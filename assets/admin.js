@@ -174,14 +174,15 @@
 			try {
 				var obj = JSON.parse(clean);
 				if (!obj || typeof obj !== 'object') {
-					return { error: 'JSON root must be an object with "posts" and/or "images".' };
+					return { error: 'JSON root must be an object with "site_settings", "posts", and/or "images".' };
 				}
+				var siteSettings = (obj.site_settings && typeof obj.site_settings === 'object' && !Array.isArray(obj.site_settings)) ? obj.site_settings : null;
 				var posts = Array.isArray(obj.posts) ? obj.posts : [];
 				var images = Array.isArray(obj.images) ? obj.images : [];
-				if (!posts.length && !images.length) {
-					return { error: 'No "posts" or "images" entries found in the JSON.' };
+				if (!siteSettings && !posts.length && !images.length) {
+					return { error: 'No "site_settings", "posts", or "images" entries found in the JSON.' };
 				}
-				return { posts: posts, images: images };
+				return { siteSettings: siteSettings, posts: posts, images: images };
 			} catch (err) {
 				return { error: 'Invalid JSON syntax: ' + err.message };
 			}
@@ -269,8 +270,25 @@
 				return;
 			}
 
-			var $table = $('<table class="widefat striped"><thead><tr><th>Type</th><th>ID</th><th>Title / Target</th><th>Details</th></tr></thead><tbody></tbody></table>');
+			var $table = $('<table class="widefat striped"><thead><tr><th>Type</th><th>ID / Key</th><th>Title / Target</th><th>Details</th></tr></thead><tbody></tbody></table>');
 			var $tbody = $table.find('tbody');
+			var settingsCount = 0;
+
+			if (parsed.siteSettings) {
+				$.each(parsed.siteSettings, function (key, val) {
+					var displayVal = Array.isArray(val) ? val.join(', ') : String(val || '');
+					if (!displayVal) {
+						return;
+					}
+					settingsCount++;
+					var $tr = $('<tr/>');
+					$tr.append($('<td/>').text('Site Setting'));
+					$tr.append($('<td/>').text(String(key)));
+					$tr.append($('<td/>').text('Global SEO'));
+					$tr.append($('<td/>').text(displayVal));
+					$tbody.append($tr);
+				});
+			}
 
 			$.each(parsed.posts, function (_, item) {
 				var $tr = $('<tr/>');
@@ -293,11 +311,11 @@
 			$('#awe-preview-empty').addClass('is-hidden');
 			$('#awe-preview-count')
 				.removeClass('is-hidden')
-				.text(parsed.posts.length + ' post(s) · ' + parsed.images.length + ' image(s)');
+				.text(settingsCount + ' setting(s) · ' + parsed.posts.length + ' post(s) · ' + parsed.images.length + ' image(s)');
 
 			$wrap.append($table).removeClass('is-hidden');
 			$('#awe-ai-apply-btn').prop('disabled', false);
-			showAiStatus('Preview ready on the right panel: ' + parsed.posts.length + ' post(s) and ' + parsed.images.length + ' image(s). Click "Apply All Changes" to save.', false);
+			showAiStatus('Preview ready on the right panel: ' + settingsCount + ' global setting(s), ' + parsed.posts.length + ' post(s), and ' + parsed.images.length + ' image(s). Click "Apply All Changes" to save.', false);
 
 			if (window.innerWidth < 1200) {
 				var $card = $('.awe-preview-card');
@@ -325,7 +343,7 @@
 						renderHealthCard(res.data.health);
 					}
 					showAiStatus(
-						'Saved! Updated ' + (res.data.updated_posts || 0) + ' post(s)/CPT(s) and ' + (res.data.updated_images || 0) + ' image alt(s).' +
+						'Saved! Updated ' + (res.data.updated_settings || 0) + ' global setting(s), ' + (res.data.updated_posts || 0) + ' post(s)/CPT(s), and ' + (res.data.updated_images || 0) + ' image alt(s).' +
 						(res.data.skipped ? ' (Skipped: ' + res.data.skipped + ')' : ''),
 						false
 					);

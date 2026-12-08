@@ -2,7 +2,7 @@
 
 Zero-bloat technical SEO engine for WordPress — custom meta titles & descriptions, auto-excerpts, **Auto Image `alt` Fallback**, **Zero-API-Key AI Auto-SEO** bulk optimizer, Open Graph & Twitter Cards, valid JSON-LD `@graph` Schema, native XML Sitemap hygiene, and a hardened 301/302 Redirect Manager with **0 KB frontend CSS/JS overhead**.
 
-[![Download Plugin ZIP](https://img.shields.io/badge/Download%20Plugin%20ZIP-v1.2.0%20(1--Click%20Install)-2563eb?style=for-the-badge&logo=wordpress&logoColor=white)](https://github.com/abuabdullahakash/awe-seo/releases/latest/download/awe-seo.zip)
+[![Download Plugin ZIP](https://img.shields.io/badge/Download%20Plugin%20ZIP-v1.3.0%20(1--Click%20Install)-2563eb?style=for-the-badge&logo=wordpress&logoColor=white)](https://github.com/abuabdullahakash/awe-seo/releases/latest/download/awe-seo.zip)
 
 [![CI](https://github.com/abuabdullahakash/awe-seo/actions/workflows/ci.yml/badge.svg)](https://github.com/abuabdullahakash/awe-seo/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/abuabdullahakash/awe-seo?label=release)](https://github.com/abuabdullahakash/awe-seo/releases/latest)
@@ -20,7 +20,8 @@ Most WordPress SEO plugins bundle heavy React dashboards, cron jobs, upsell bann
 
 - **0 KB Frontend Payload:** Enqueues zero stylesheets or scripts on visitor-facing pages.
 - **Live Technical SEO Health Score (0–100):** Verifies 10 real database & server signals (HTTPS, indexing visibility, conflict guard, homepage meta, HTTPS OG image, JSON-LD Schema, post/CPT SEO coverage, zero duplicate titles, image `alt` coverage, and sitemap hygiene) and refreshes live after bulk edits.
-- **Zero-API-Key AI Auto-SEO Bulk Engine (Responsive 2-Column Workspace):** Scans real indexable Pages, Posts, CPTs, JetEngine text & Images (automatically excluding internal builder templates like `elementor_library` / `jet-engine`) on the left while displaying Live Score + Changes Preview side-by-side on wide screens.
+- **Zero-API-Key AI Auto-SEO Bulk Engine (Responsive 2-Column Workspace):** Scans real indexable Pages, Posts, CPTs, JetEngine text, social links, & Images (automatically excluding internal builder templates) on the left and applies `site_settings` + `posts` + `images` in 1 click while displaying Live Score + Changes Preview side-by-side on wide screens.
+- **Auto Site Logo / Favicon Fallbacks & Safe Uninstall Retention:** Automatically uses your HTTPS WordPress Site Logo or 512px Favicon as fallback `og:image` and Schema Logo, and preserves all SEO metadata safely across deactivate/delete/reinstall cycles unless explicitly opted in.
 - **Auto Image `alt` & Smart Description Fallbacks:** Automatically sets readable `alt` text on new uploads, fills empty `<img alt="">` attributes on singular content, and derives safe custom-field fallbacks when post editors are empty.
 - **Per-Post / CPT Meta Box + Live Google SERP Preview:** Override title, description (with clean 155-character shortcode-stripped auto-excerpt fallback), canonical URL, OG image, and `noindex`/`nofollow`.
 - **Open Graph & Twitter Cards:** Clean social previews for Google, LinkedIn, Facebook, X, and WhatsApp.

@@ -3,7 +3,7 @@ Contributors: abuabdullahakash
 Tags: seo, meta tags, schema, open graph, redirects, sitemap
 Requires at least: 5.8
 Tested up to: 7.2
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -17,6 +17,7 @@ AWE SEO delivers clean technical SEO without heavy admin bloat, arbitrary keywor
 = Features =
 * **Title, Meta Description & Auto-Excerpts:** Full per-post/page/CPT controls with live Google SERP preview and clean 155-character fallback excerpts.
 * **Live Technical SEO Health Score (0–100):** Real verifiable 10-point site health check covering HTTPS, indexing visibility, duplicate title detection, meta coverage, Schema, and image `alt` coverage.
+* **Safe Reinstall Data Retention & Logo/Favicon Fallbacks:** Preserves all SEO settings, post meta, and 301 redirects by default if the plugin is deactivated or deleted (opt-in purge checkbox in settings), and automatically falls back to HTTPS Site Logo / 512px Site Icon for `og:image` and Schema Logo.
 * **Zero-API-Key AI Auto-SEO Bulk Engine:** Scan real posts, CPTs, and images (excluding internal builder templates) into a copy-ready prompt for any AI chat assistant, preview changes side-by-side, and apply in bulk with 1 click.
 * **Auto Image `alt` & Smart Description Fallbacks:** Automatically assigns readable `alt` text from image filenames on upload, fills empty `<img>` `alt` tags in content, and reads safe custom meta fields when post editors are empty.
 * **Canonical & Robots Hygiene:** Native `wp_robots` filtering, custom canonical URLs, and automatic `noindex` controls for search, date, and author archives.
@@ -33,6 +34,11 @@ AWE SEO delivers clean technical SEO without heavy admin bloat, arbitrary keywor
 3. Customize individual posts, pages, or custom post types using the **AWE SEO** meta box.
 
 == Changelog ==
+
+= 1.3.0 =
+* **Safe Data Retention on Uninstall (`uninstall.php`):** Preserves all SEO settings, post meta, and 301 redirects by default during plugin deactivate/delete/reinstall cycles unless `delete_data_on_uninstall` is explicitly checked.
+* **Automatic Site Logo & 512px Favicon Fallback (`awe-seo.php`, `class-frontend.php`, `class-schema.php`):** Automatically falls back to WordPress Site Logo or 512px Site Icon (upgraded to `https://` on HTTPS sites) for `og:image`, `twitter:image`, and JSON-LD Schema Logo when fields are left blank.
+* **Global `site_settings` in AI Auto-SEO (`class-ai-assistant.php`, `admin.js`):** Auto-detects verified social profile links across pages/templates, includes global `site_settings` in the AI prompt, and previews & saves Homepage Title/Description, Schema Type/Name, and Social Profiles alongside Posts and Images in 1 click.
 
 = 1.2.0 =
 * Added **Live Technical SEO Health Score (0–100)** evaluating 10 verifiable technical checks (HTTPS, visibility, conflict guard, homepage meta, HTTPS OG image, JSON-LD Schema, page/CPT coverage, zero duplicate titles, image alt coverage, and sitemap/archive hygiene) with AJAX refresh & live post-apply recalculation.

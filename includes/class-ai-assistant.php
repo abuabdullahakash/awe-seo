@@ -149,10 +149,17 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 
 			$audit = [
 				'site'   => [
-					'name'          => trim( (string) get_bloginfo( 'name' ) ),
-					'tagline'       => trim( (string) get_bloginfo( 'description' ) ),
-					'url'           => home_url( '/' ),
-					'identity_name' => $identity_name,
+					'name'                     => trim( (string) get_bloginfo( 'name' ) ),
+					'tagline'                  => trim( (string) get_bloginfo( 'description' ) ),
+					'url'                      => home_url( '/' ),
+					'identity_name'            => $identity_name,
+					'current_home_title'       => trim( (string) $settings['home_title'] ),
+					'current_home_description' => trim( (string) $settings['home_description'] ),
+					'current_schema_type'      => (string) $settings['schema_type'],
+					'current_schema_name'      => trim( (string) $settings['schema_name'] ),
+					'current_social_profiles'  => trim( (string) $settings['social_profiles'] ),
+					'detected_social_links'    => self::detect_site_social_links(),
+					'fallback_logo_url'        => AWE_SEO::get_site_fallback_image_url(),
 				],
 				'posts'  => $audit_posts,
 				'images' => $audit_images,
@@ -177,6 +184,61 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 		}
 
 		/**
+		 * Scan published pages and layout templates for verified social profile URLs.
+		 *
+		 * @return array
+		 */
+		public static function detect_site_social_links() {
+			$ids = get_posts(
+				[
+					'post_type'      => [ 'page', 'elementor_library' ],
+					'post_status'    => 'publish',
+					'posts_per_page' => 20,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+				]
+			);
+
+			if ( empty( $ids ) ) {
+				return [];
+			}
+
+			$found   = [];
+			$pattern = '#https?://(?:www\.)?(?:github\.com|linkedin\.com|x\.com|twitter\.com|facebook\.com|instagram\.com|youtube\.com)/[^\s"\'<>\\\\()\[\]{}]+#i';
+
+			foreach ( $ids as $pid ) {
+				$post = get_post( $pid );
+				if ( ! ( $post instanceof WP_Post ) ) {
+					continue;
+				}
+
+				$chunks = [ (string) $post->post_content ];
+				$el_data = get_post_meta( $pid, '_elementor_data', true );
+				if ( is_string( $el_data ) && '' !== $el_data ) {
+					$chunks[] = $el_data;
+				}
+
+				foreach ( $chunks as $chunk ) {
+					$unescaped = str_replace( '\/', '/', $chunk );
+					if ( preg_match_all( $pattern, $unescaped, $matches ) ) {
+						foreach ( $matches[0] as $raw_url ) {
+							$raw_url = rtrim( $raw_url, '.,;:' );
+							$clean   = AWE_SEO_Settings::sanitize_http_url( $raw_url );
+							if ( '' !== $clean && ! in_array( $clean, $found, true ) ) {
+								$found[] = $clean;
+								if ( count( $found ) >= 8 ) {
+									return $found;
+								}
+							}
+						}
+					}
+				}
+			}
+
+			return $found;
+		}
+
+		/**
 		 * Generate a deterministic, zero-API-key prompt for any AI chat assistant.
 		 *
 		 * @param array $audit Compact site audit payload.
@@ -190,20 +252,26 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 
 			$lines = [
 				'You are a Senior Technical & On-Page SEO Specialist.',
-				'Using ONLY the WordPress site audit JSON below, write high-CTR, non-duplicate SEO metadata for every queued post/page/CPT and descriptive, accurate alt text for every queued image.',
+				'Using ONLY the WordPress site audit JSON below, write high-CTR, non-duplicate SEO metadata for global site settings, every queued post/page/CPT, and descriptive, accurate alt text for every queued image.',
 				'',
 				'STRICT RULES:',
 				'1. Return ONLY a valid JSON object (no markdown commentary outside the JSON).',
 				'2. Match this exact schema:',
-				'   {"posts":[{"id":123,"seo_title":"...","seo_description":"..."}],"images":[{"id":456,"alt_text":"..."}]}',
-				'3. For every item in "posts":',
+				'   {"site_settings":{"home_title":"...","home_description":"...","schema_type":"person","schema_name":"...","social_profiles":["https://..."]},"posts":[{"id":123,"seo_title":"...","seo_description":"..."}],"images":[{"id":456,"alt_text":"..."}]}',
+				'3. For "site_settings":',
+				'   - "home_title": 50-60 characters optimizing site name + core specialization.',
+				'   - "home_description": 130-155 characters summarizing the site value proposition.',
+				'   - "schema_type": "person" for personal portfolios or "organization" for companies/agencies.',
+				'   - "schema_name": exact brand or person name from audit JSON.',
+				'   - "social_profiles": array of ONLY verified URLs found in "site.detected_social_links" or "site.current_social_profiles". Never invent social links.',
+				'4. For every item in "posts":',
 				'   - Preserve the exact integer "id".',
 				'   - "seo_title": 50-60 characters, unique across all pages (avoid keyword cannibalization), clear primary keyword + value proposition.',
 				'   - "seo_description": 130-155 characters, natural compelling snippet tailored to that page context and URL.',
-				'4. For every item in "images":',
+				'5. For every item in "images":',
 				'   - Preserve the exact integer "id".',
 				'   - "alt_text": 5-14 words describing the image clearly using its filename and "attached_to" post context. Do NOT start with "Image of" or "Picture of".',
-				'5. Never invent facts, prices, or claims not supported by the audit JSON.',
+				'6. Never invent facts, prices, or claims not supported by the audit JSON.',
 				'',
 				'SITE AUDIT JSON:',
 				$json,
@@ -238,8 +306,59 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 				return new WP_Error( 'invalid_json', __( 'Invalid JSON format. Copy only the JSON object returned by the AI.', 'awe-seo' ) );
 			}
 
-			$clean_posts  = [];
-			$clean_images = [];
+			$clean_settings = [];
+			$clean_posts    = [];
+			$clean_images   = [];
+
+			if ( ! empty( $decoded['site_settings'] ) && is_array( $decoded['site_settings'] ) ) {
+				$ss = $decoded['site_settings'];
+
+				if ( isset( $ss['home_title'] ) && '' !== trim( (string) $ss['home_title'] ) ) {
+					$ht = self::cap_length( sanitize_text_field( (string) $ss['home_title'] ), 100 );
+					if ( '' !== $ht ) {
+						$clean_settings['home_title'] = $ht;
+					}
+				}
+
+				if ( isset( $ss['home_description'] ) && '' !== trim( (string) $ss['home_description'] ) ) {
+					$hd = self::cap_length( sanitize_textarea_field( (string) $ss['home_description'] ), 220 );
+					if ( '' !== $hd ) {
+						$clean_settings['home_description'] = $hd;
+					}
+				}
+
+				if ( isset( $ss['schema_type'] ) ) {
+					$st = sanitize_key( (string) $ss['schema_type'] );
+					if ( in_array( $st, [ 'organization', 'person' ], true ) ) {
+						$clean_settings['schema_type'] = $st;
+					}
+				}
+
+				if ( isset( $ss['schema_name'] ) && '' !== trim( (string) $ss['schema_name'] ) ) {
+					$sn = self::cap_length( sanitize_text_field( (string) $ss['schema_name'] ), 100 );
+					if ( '' !== $sn ) {
+						$clean_settings['schema_name'] = $sn;
+					}
+				}
+
+				if ( isset( $ss['social_profiles'] ) ) {
+					$raw_list = is_array( $ss['social_profiles'] )
+						? $ss['social_profiles']
+						: preg_split( '/\r\n|\r|\n/', (string) $ss['social_profiles'] );
+					$valid_social = [];
+					if ( is_array( $raw_list ) ) {
+						foreach ( $raw_list as $raw_u ) {
+							$u = AWE_SEO_Settings::sanitize_http_url( (string) $raw_u );
+							if ( '' !== $u && ! in_array( $u, $valid_social, true ) ) {
+								$valid_social[] = $u;
+							}
+						}
+					}
+					if ( ! empty( $valid_social ) ) {
+						$clean_settings['social_profiles'] = implode( "\n", $valid_social );
+					}
+				}
+			}
 
 			if ( ! empty( $decoded['posts'] ) && is_array( $decoded['posts'] ) ) {
 				foreach ( array_slice( $decoded['posts'], 0, self::MAX_ITEMS ) as $row ) {
@@ -292,13 +411,14 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 				}
 			}
 
-			if ( empty( $clean_posts ) && empty( $clean_images ) ) {
-				return new WP_Error( 'no_valid_items', __( 'No valid "posts" or "images" entries were found in the JSON.', 'awe-seo' ) );
+			if ( empty( $clean_settings ) && empty( $clean_posts ) && empty( $clean_images ) ) {
+				return new WP_Error( 'no_valid_items', __( 'No valid "site_settings", "posts", or "images" entries were found in the JSON.', 'awe-seo' ) );
 			}
 
 			return [
-				'posts'  => $clean_posts,
-				'images' => $clean_images,
+				'site_settings' => $clean_settings,
+				'posts'         => $clean_posts,
+				'images'        => $clean_images,
 			];
 		}
 
@@ -336,9 +456,36 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 				wp_send_json_error( [ 'message' => esc_html( $parsed->get_error_message() ) ], 400 );
 			}
 
-			$updated_posts  = 0;
-			$updated_images = 0;
-			$skipped        = 0;
+			$updated_settings = 0;
+			$updated_posts    = 0;
+			$updated_images   = 0;
+			$skipped          = 0;
+
+			if ( ! empty( $parsed['site_settings'] ) ) {
+				$current = AWE_SEO::get_settings();
+				$merged  = $current;
+				foreach ( $parsed['site_settings'] as $sk => $sv ) {
+					if ( '' !== $sv ) {
+						$merged[ $sk ] = $sv;
+						$updated_settings++;
+					}
+				}
+
+				$fallback_logo = AWE_SEO::get_site_fallback_image_url();
+				if ( '' !== $fallback_logo ) {
+					if ( '' === trim( (string) $merged['default_og_image'] ) ) {
+						$merged['default_og_image'] = $fallback_logo;
+						$updated_settings++;
+					}
+					if ( '' === trim( (string) $merged['schema_logo'] ) ) {
+						$merged['schema_logo'] = $fallback_logo;
+						$updated_settings++;
+					}
+				}
+
+				update_option( AWE_SEO_OPTION, $merged );
+				AWE_SEO::flush_cache();
+			}
 
 			foreach ( $parsed['posts'] as $item ) {
 				$post = get_post( $item['id'] );
@@ -374,10 +521,11 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 
 			wp_send_json_success(
 				[
-					'updated_posts'  => $updated_posts,
-					'updated_images' => $updated_images,
-					'skipped'        => $skipped,
-					'health'         => self::compute_health_score(),
+					'updated_settings' => $updated_settings,
+					'updated_posts'    => $updated_posts,
+					'updated_images'   => $updated_images,
+					'skipped'          => $skipped,
+					'health'           => self::compute_health_score(),
 				]
 			);
 		}
@@ -452,18 +600,30 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 				'detail' => 10 === $home_pts ? __( 'Both title and description configured.', 'awe-seo' ) : __( 'Set Homepage Title & Description in General & Meta.', 'awe-seo' ),
 			];
 
-			// 5. HTTPS Default OG Image (10 pts).
-			$og_https = 0 === strpos( (string) $settings['default_og_image'], 'https://' );
+			// 5. HTTPS Default OG Image (10 pts) — supports automatic Site Logo / Favicon fallback.
+			$fallback_logo = AWE_SEO::get_site_fallback_image_url();
+			$effective_og  = '' !== trim( (string) $settings['default_og_image'] )
+				? AWE_SEO::normalize_scheme( $settings['default_og_image'] )
+				: $fallback_logo;
+			$og_https = 0 === strpos( $effective_og, 'https://' );
 			$checks[] = [
 				'label'  => __( 'HTTPS Default Social Image (OG)', 'awe-seo' ),
-				'status' => $og_https ? 'pass' : ( '' !== trim( (string) $settings['default_og_image'] ) ? 'warn' : 'fail' ),
+				'status' => $og_https ? 'pass' : ( '' !== $effective_og ? 'warn' : 'fail' ),
 				'points' => $og_https ? 10 : 0,
 				'max'    => 10,
-				'detail' => $og_https ? __( 'Default HTTPS og:image configured.', 'awe-seo' ) : __( 'Set an https:// Default OG Image in General & Meta.', 'awe-seo' ),
+				'detail' => $og_https
+					? ( '' !== trim( (string) $settings['default_og_image'] ) ? __( 'Default HTTPS og:image configured.', 'awe-seo' ) : __( 'Active via Site Logo / Favicon HTTPS fallback.', 'awe-seo' ) )
+					: __( 'Set an https:// Default OG Image or WP Site Logo/Icon.', 'awe-seo' ),
 			];
 
 			// 6. JSON-LD Schema Identity & Social Profiles (10 pts).
-			$has_identity = '' !== trim( (string) $settings['schema_name'] ) && 0 === strpos( (string) $settings['schema_logo'], 'https://' );
+			$effective_name = '' !== trim( (string) $settings['schema_name'] )
+				? trim( (string) $settings['schema_name'] )
+				: trim( (string) get_bloginfo( 'name' ) );
+			$effective_logo = '' !== trim( (string) $settings['schema_logo'] )
+				? AWE_SEO::normalize_scheme( $settings['schema_logo'] )
+				: $fallback_logo;
+			$has_identity = '' !== $effective_name && 0 === strpos( $effective_logo, 'https://' );
 			$social_lines = preg_split( '/\r\n|\r|\n/', trim( (string) $settings['social_profiles'] ) );
 			$has_social   = false;
 			if ( is_array( $social_lines ) ) {
@@ -480,7 +640,7 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 				'status' => 10 === $schema_pts ? 'pass' : ( $schema_pts > 0 ? 'warn' : 'fail' ),
 				'points' => $schema_pts,
 				'max'    => 10,
-				'detail' => 10 === $schema_pts ? __( 'Name, HTTPS logo, and social links set.', 'awe-seo' ) : __( 'Complete Schema Name, HTTPS Logo & Social URLs.', 'awe-seo' ),
+				'detail' => 10 === $schema_pts ? __( 'Name, HTTPS logo, and social links active.', 'awe-seo' ) : __( 'Add Social Profiles (or Logo/Name) in Schema & Social.', 'awe-seo' ),
 			];
 
 			// 7. Posts & CPTs SEO Coverage (15 pts) + 8. Unique SEO Titles (10 pts).

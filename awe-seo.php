@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       AWE SEO
- * Description:       Zero-bloat technical SEO engine for WordPress — custom meta titles & descriptions, auto-excerpts, Auto Image Alt, Zero-API-Key AI Auto-SEO, Live Technical SEO Score, Open Graph, JSON-LD Schema, XML Sitemap hygiene, and 301 Redirects.
- * Version:           1.2.0
+ * Description:       Zero-bloat technical SEO engine for WordPress — custom meta titles & descriptions, auto-excerpts, Auto Image Alt, Zero-API-Key AI Auto-SEO, Live Technical SEO Score, Site Logo/Favicon OG & Schema fallbacks, safe reinstall data retention, JSON-LD Schema, XML Sitemap hygiene, and 301 Redirects.
+ * Version:           1.3.0
  * Requires at least: 5.8
  * Tested up to:      7.2
  * Requires PHP:      7.4
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AWE_SEO_VERSION', '1.2.0' );
+define( 'AWE_SEO_VERSION', '1.3.0' );
 define( 'AWE_SEO_FILE', __FILE__ );
 define( 'AWE_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AWE_SEO_URL', plugin_dir_url( __FILE__ ) );
@@ -93,9 +93,10 @@ if ( ! class_exists( 'AWE_SEO' ) ) {
 				'noindex_date'         => '1',
 				'noindex_author'       => '0',
 				'redirect_attachments' => '1',
-				'auto_image_alt'       => '1',
-				'smart_desc_fallback'  => '1',
-				'verify_google'        => '',
+				'auto_image_alt'          => '1',
+				'smart_desc_fallback'     => '1',
+				'delete_data_on_uninstall' => '0',
+				'verify_google'           => '',
 				'verify_bing'          => '',
 			];
 		}
@@ -126,6 +127,59 @@ if ( ! class_exists( 'AWE_SEO' ) ) {
 		 */
 		public static function flush_cache() {
 			self::$settings_cache = null;
+		}
+
+		/**
+		 * Upgrade same-host http:// asset URLs to https:// when the site runs on HTTPS.
+		 *
+		 * @param string $url Input URL.
+		 * @return string
+		 */
+		public static function normalize_scheme( $url ) {
+			$url = trim( (string) $url );
+			if ( '' === $url ) {
+				return '';
+			}
+
+			$site_https = is_ssl() || 0 === strpos( (string) home_url( '/' ), 'https://' );
+			if ( $site_https && 0 === stripos( $url, 'http://' ) ) {
+				$url_host  = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+				$home_host = strtolower( (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ) );
+				if ( '' !== $url_host && $url_host === $home_host ) {
+					$url = 'https://' . substr( $url, 7 );
+				}
+			}
+
+			return $url;
+		}
+
+		/**
+		 * Resolve WordPress Custom Logo or 512px Site Icon (Favicon) as a fallback image URL.
+		 *
+		 * @return string
+		 */
+		public static function get_site_fallback_image_url() {
+			$url = '';
+
+			if ( function_exists( 'get_theme_mod' ) && function_exists( 'wp_get_attachment_image_url' ) ) {
+				$logo_id = absint( get_theme_mod( 'custom_logo', 0 ) );
+				if ( $logo_id > 0 ) {
+					$logo_url = wp_get_attachment_image_url( $logo_id, 'full' );
+					if ( is_string( $logo_url ) && '' !== $logo_url ) {
+						$url = $logo_url;
+					}
+				}
+			}
+
+			if ( '' === $url && function_exists( 'get_site_icon_url' ) ) {
+				$icon_url = get_site_icon_url( 512 );
+				if ( is_string( $icon_url ) && '' !== $icon_url ) {
+					$url = $icon_url;
+				}
+			}
+
+			$url = self::normalize_scheme( $url );
+			return '' !== $url ? esc_url_raw( $url, [ 'http', 'https' ] ) : '';
 		}
 
 		/**

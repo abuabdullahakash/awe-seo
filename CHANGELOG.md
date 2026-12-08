@@ -4,6 +4,13 @@ All notable changes to **AWE SEO** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-09
+
+### Added
+- **Global `site_settings` in AI Auto-SEO (`includes/class-ai-assistant.php`, `includes/class-settings.php`, `assets/admin.js`):** Added `detect_site_social_links()`, `"site_settings"` prompt generation, preview rows, and 1-click bulk apply for `home_title`, `home_description`, `schema_type`, `schema_name`, `social_profiles`, plus automatic logo/OG population.
+- **Automatic Site Logo & 512px Favicon Fallbacks (`awe-seo.php`, `includes/class-frontend.php`, `includes/class-schema.php`):** Added `AWE_SEO::get_site_fallback_image_url()` and `AWE_SEO::normalize_scheme()` so HTTPS Site Logo / Favicon cleanly powers `og:image`, `twitter:image`, Schema Logo, and Health Score checks even before manual overrides.
+- **Safe Reinstall Data Retention (`uninstall.php`, `includes/class-settings.php`):** All SEO settings, post meta, and 301 redirects are preserved by default when uninstalling/reinstalling unless the admin explicitly enables `delete_data_on_uninstall`.
+
 ## [1.2.0] - 2026-12-09
 
 ### Added

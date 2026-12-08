@@ -74,11 +74,16 @@ if ( ! class_exists( 'AWE_SEO_Schema' ) ) {
 				'url'   => $home_url,
 			];
 
-			if ( '' !== $settings['schema_logo'] ) {
+			$logo_url = '' !== trim( (string) $settings['schema_logo'] )
+				? trim( (string) $settings['schema_logo'] )
+				: AWE_SEO::get_site_fallback_image_url();
+			$logo_url = AWE_SEO::normalize_scheme( $logo_url );
+
+			if ( '' !== $logo_url ) {
 				$logo_obj = [
 					'@type' => 'ImageObject',
 					'@id'   => $home_url . '#logo',
-					'url'   => $settings['schema_logo'],
+					'url'   => $logo_url,
 				];
 				if ( 'Organization' === $identity_type ) {
 					$identity['logo'] = $logo_obj;
