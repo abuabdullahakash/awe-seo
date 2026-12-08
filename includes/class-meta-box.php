@@ -32,9 +32,7 @@ if ( ! class_exists( 'AWE_SEO_Meta_Box' ) ) {
 		 * @return array
 		 */
 		private function get_supported_post_types() {
-			$types = get_post_types( [ 'public' => true ], 'names' );
-			unset( $types['attachment'] );
-			return array_values( $types );
+			return AWE_SEO::get_indexable_post_types();
 		}
 
 		/**

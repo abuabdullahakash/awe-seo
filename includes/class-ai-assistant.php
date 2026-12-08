@@ -19,6 +19,7 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 		public function __construct() {
 			add_action( 'wp_ajax_awe_seo_ai_scan', [ $this, 'ajax_scan' ] );
 			add_action( 'wp_ajax_awe_seo_ai_apply', [ $this, 'ajax_apply' ] );
+			add_action( 'wp_ajax_awe_seo_health_check', [ $this, 'ajax_health_check' ] );
 		}
 
 		/**
@@ -39,12 +40,11 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 			}
 
 			$settings   = AWE_SEO::get_settings();
-			$post_types = get_post_types( [ 'public' => true ], 'names' );
-			unset( $post_types['attachment'] );
+			$post_types = AWE_SEO::get_indexable_post_types();
 
-			$post_ids = get_posts(
+			$post_ids = empty( $post_types ) ? [] : get_posts(
 				[
-					'post_type'      => array_values( $post_types ),
+					'post_type'      => $post_types,
 					'post_status'    => 'publish',
 					'posts_per_page' => 200,
 					'orderby'        => 'date',
@@ -377,8 +377,219 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 					'updated_posts'  => $updated_posts,
 					'updated_images' => $updated_images,
 					'skipped'        => $skipped,
+					'health'         => self::compute_health_score(),
 				]
 			);
+		}
+
+		/**
+		 * AJAX endpoint to recalculate live Technical SEO Health Score.
+		 *
+		 * @return void
+		 */
+		public function ajax_health_check() {
+			check_ajax_referer( 'awe_seo_ai_nonce', 'nonce' );
+
+			if ( ! current_user_can( 'manage_options' ) ) {
+				wp_send_json_error( [ 'message' => esc_html__( 'Unauthorized access.', 'awe-seo' ) ], 403 );
+			}
+
+			wp_send_json_success( self::compute_health_score() );
+		}
+
+		/**
+		 * Compute real, verifiable 100-point Technical SEO Health Score.
+		 *
+		 * @return array
+		 */
+		public static function compute_health_score() {
+			$settings = AWE_SEO::get_settings();
+			$checks   = [];
+
+			// 1. HTTPS Enabled (10 pts).
+			$is_https = is_ssl() || 0 === strpos( (string) home_url( '/' ), 'https://' );
+			$checks[] = [
+				'label'  => __( 'HTTPS Enabled', 'awe-seo' ),
+				'status' => $is_https ? 'pass' : 'fail',
+				'points' => $is_https ? 10 : 0,
+				'max'    => 10,
+				'detail' => $is_https ? __( 'Site serves over HTTPS.', 'awe-seo' ) : __( 'Switch WordPress & Site URLs to https://.', 'awe-seo' ),
+			];
+
+			// 2. Search Engine Visibility (10 pts).
+			$blog_public = '1' === (string) get_option( 'blog_public', '1' );
+			$checks[]    = [
+				'label'  => __( 'Search Engine Visibility', 'awe-seo' ),
+				'status' => $blog_public ? 'pass' : 'fail',
+				'points' => $blog_public ? 10 : 0,
+				'max'    => 10,
+				'detail' => $blog_public ? __( 'Indexing allowed (blog_public = 1).', 'awe-seo' ) : __( 'Uncheck "Discourage search engines" in Reading Settings.', 'awe-seo' ),
+			];
+
+			// 3. No Conflicting SEO Plugin (10 pts).
+			$conflict    = AWE_SEO::detect_conflicting_seo_plugin();
+			$no_conflict = ( false === $conflict );
+			$checks[]    = [
+				'label'  => __( 'Conflict-Free SEO Head Output', 'awe-seo' ),
+				'status' => $no_conflict ? 'pass' : 'warn',
+				'points' => $no_conflict ? 10 : 0,
+				'max'    => 10,
+				'detail' => $no_conflict ? __( 'No competing SEO plugins active.', 'awe-seo' ) : sprintf( __( 'Paused due to %s.', 'awe-seo' ), $conflict ),
+			];
+
+			// 4. Homepage Meta Title & Description (10 pts).
+			$front_id       = ( 'page' === get_option( 'show_on_front' ) ) ? absint( get_option( 'page_on_front' ) ) : 0;
+			$front_title    = $front_id ? trim( (string) get_post_meta( $front_id, '_awe_seo_title', true ) ) : '';
+			$front_desc     = $front_id ? trim( (string) get_post_meta( $front_id, '_awe_seo_description', true ) ) : '';
+			$has_home_title = '' !== trim( (string) $settings['home_title'] ) || '' !== $front_title;
+			$has_home_desc  = '' !== trim( (string) $settings['home_description'] ) || '' !== $front_desc;
+			$home_pts       = ( $has_home_title ? 5 : 0 ) + ( $has_home_desc ? 5 : 0 );
+			$checks[]       = [
+				'label'  => __( 'Homepage SEO Title & Description', 'awe-seo' ),
+				'status' => 10 === $home_pts ? 'pass' : ( $home_pts > 0 ? 'warn' : 'fail' ),
+				'points' => $home_pts,
+				'max'    => 10,
+				'detail' => 10 === $home_pts ? __( 'Both title and description configured.', 'awe-seo' ) : __( 'Set Homepage Title & Description in General & Meta.', 'awe-seo' ),
+			];
+
+			// 5. HTTPS Default OG Image (10 pts).
+			$og_https = 0 === strpos( (string) $settings['default_og_image'], 'https://' );
+			$checks[] = [
+				'label'  => __( 'HTTPS Default Social Image (OG)', 'awe-seo' ),
+				'status' => $og_https ? 'pass' : ( '' !== trim( (string) $settings['default_og_image'] ) ? 'warn' : 'fail' ),
+				'points' => $og_https ? 10 : 0,
+				'max'    => 10,
+				'detail' => $og_https ? __( 'Default HTTPS og:image configured.', 'awe-seo' ) : __( 'Set an https:// Default OG Image in General & Meta.', 'awe-seo' ),
+			];
+
+			// 6. JSON-LD Schema Identity & Social Profiles (10 pts).
+			$has_identity = '' !== trim( (string) $settings['schema_name'] ) && 0 === strpos( (string) $settings['schema_logo'], 'https://' );
+			$social_lines = preg_split( '/\r\n|\r|\n/', trim( (string) $settings['social_profiles'] ) );
+			$has_social   = false;
+			if ( is_array( $social_lines ) ) {
+				foreach ( $social_lines as $sline ) {
+					if ( '' !== AWE_SEO_Settings::sanitize_http_url( $sline ) ) {
+						$has_social = true;
+						break;
+					}
+				}
+			}
+			$schema_pts = ( $has_identity ? 5 : 0 ) + ( $has_social ? 5 : 0 );
+			$checks[]   = [
+				'label'  => __( 'JSON-LD Schema Identity & sameAs', 'awe-seo' ),
+				'status' => 10 === $schema_pts ? 'pass' : ( $schema_pts > 0 ? 'warn' : 'fail' ),
+				'points' => $schema_pts,
+				'max'    => 10,
+				'detail' => 10 === $schema_pts ? __( 'Name, HTTPS logo, and social links set.', 'awe-seo' ) : __( 'Complete Schema Name, HTTPS Logo & Social URLs.', 'awe-seo' ),
+			];
+
+			// 7. Posts & CPTs SEO Coverage (15 pts) + 8. Unique SEO Titles (10 pts).
+			$post_types = AWE_SEO::get_indexable_post_types();
+			$post_ids   = empty( $post_types ) ? [] : get_posts(
+				[
+					'post_type'      => $post_types,
+					'post_status'    => 'publish',
+					'posts_per_page' => 300,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+				]
+			);
+
+			$total_posts    = count( $post_ids );
+			$covered_posts  = 0;
+			$title_counts   = [];
+			foreach ( $post_ids as $pid ) {
+				$t = trim( (string) get_post_meta( $pid, '_awe_seo_title', true ) );
+				$d = trim( (string) get_post_meta( $pid, '_awe_seo_description', true ) );
+				if ( '' !== $t && '' !== $d ) {
+					$covered_posts++;
+				}
+				if ( '' !== $t ) {
+					$norm = strtolower( $t );
+					$title_counts[ $norm ] = isset( $title_counts[ $norm ] ) ? ( $title_counts[ $norm ] + 1 ) : 1;
+				}
+			}
+
+			$cov_pts = $total_posts > 0 ? (int) round( ( $covered_posts / $total_posts ) * 15 ) : 15;
+			$checks[] = [
+				'label'  => __( 'Posts & CPTs Custom SEO Coverage', 'awe-seo' ),
+				'status' => $cov_pts >= 14 ? 'pass' : ( $cov_pts >= 8 ? 'warn' : 'fail' ),
+				'points' => $cov_pts,
+				'max'    => 15,
+				'detail' => sprintf( __( '%1$d / %2$d indexable pages have title + description.', 'awe-seo' ), $covered_posts, $total_posts ),
+			];
+
+			$dupes = 0;
+			foreach ( $title_counts as $cnt ) {
+				if ( $cnt > 1 ) {
+					$dupes += ( $cnt - 1 );
+				}
+			}
+			$uniq_pts = max( 0, 10 - ( $dupes * 5 ) );
+			$checks[] = [
+				'label'  => __( 'Unique SEO Titles (No Duplicates)', 'awe-seo' ),
+				'status' => 0 === $dupes ? 'pass' : 'fail',
+				'points' => $uniq_pts,
+				'max'    => 10,
+				'detail' => 0 === $dupes ? __( 'Zero duplicate SEO titles detected.', 'awe-seo' ) : sprintf( __( '%d duplicate SEO title(s) detected.', 'awe-seo' ), $dupes ),
+			];
+
+			// 9. Image Alt Text Coverage (10 pts).
+			$img_ids = get_posts(
+				[
+					'post_type'      => 'attachment',
+					'post_mime_type' => 'image',
+					'post_status'    => 'inherit',
+					'posts_per_page' => 300,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+				]
+			);
+
+			$total_imgs = count( $img_ids );
+			$alt_imgs   = 0;
+			foreach ( $img_ids as $iid ) {
+				if ( '' !== trim( (string) get_post_meta( $iid, '_wp_attachment_image_alt', true ) ) ) {
+					$alt_imgs++;
+				}
+			}
+			$alt_pts = $total_imgs > 0 ? (int) round( ( $alt_imgs / $total_imgs ) * 10 ) : 10;
+			$checks[] = [
+				'label'  => __( 'Media Library Alt Text Coverage', 'awe-seo' ),
+				'status' => $alt_pts >= 9 ? 'pass' : ( $alt_pts >= 5 ? 'warn' : 'fail' ),
+				'points' => $alt_pts,
+				'max'    => 10,
+				'detail' => sprintf( __( '%1$d / %2$d images have alt attributes.', 'awe-seo' ), $alt_imgs, $total_imgs ),
+			];
+
+			// 10. Sitemap & Hygiene Settings (5 pts).
+			$hygiene_on = 0;
+			foreach ( [ 'noindex_search', 'redirect_attachments', 'auto_image_alt' ] as $hk ) {
+				if ( '1' === (string) $settings[ $hk ] ) {
+					$hygiene_on++;
+				}
+			}
+			$hyg_pts = ( 3 === $hygiene_on ) ? 5 : ( 2 === $hygiene_on ? 3 : ( 1 === $hygiene_on ? 1 : 0 ) );
+			$checks[] = [
+				'label'  => __( 'XML Sitemap & Archive Hygiene', 'awe-seo' ),
+				'status' => 5 === $hyg_pts ? 'pass' : ( $hyg_pts >= 3 ? 'warn' : 'fail' ),
+				'points' => $hyg_pts,
+				'max'    => 5,
+				'detail' => sprintf( __( '%d / 3 core hygiene protections active.', 'awe-seo' ), $hygiene_on ),
+			];
+
+			$score = 0;
+			foreach ( $checks as $c ) {
+				$score += (int) $c['points'];
+			}
+			$score = min( 100, max( 0, $score ) );
+			$grade = $score >= 90 ? __( 'Excellent', 'awe-seo' ) : ( $score >= 70 ? __( 'Good', 'awe-seo' ) : __( 'Needs Attention', 'awe-seo' ) );
+
+			return [
+				'score'  => $score,
+				'grade'  => $grade,
+				'checks' => $checks,
+			];
 		}
 	}
 }

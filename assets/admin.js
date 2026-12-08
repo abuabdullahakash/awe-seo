@@ -101,8 +101,60 @@
 			}
 		});
 
-		// Zero-API-Key AI Auto-SEO Workflow.
+		// Zero-API-Key AI Auto-SEO & Live Health Score Workflow.
 		var latestAuditJson = null;
+
+		function renderHealthCard(health) {
+			if (!health || typeof health.score === 'undefined') {
+				return;
+			}
+			var score = Math.max(0, Math.min(100, parseInt(health.score, 10) || 0));
+			var grade = String(health.grade || '');
+			var cls = score >= 90 ? 'is-excellent' : (score >= 70 ? 'is-good' : 'is-poor');
+
+			$('#awe-health-score-pill')
+				.removeClass('is-excellent is-good is-poor')
+				.addClass(cls)
+				.text(score + '/100 · ' + grade);
+
+			$('#awe-health-bar-fill')
+				.removeClass('is-excellent is-good is-poor')
+				.addClass(cls)
+				.css('width', score + '%');
+
+			var $list = $('#awe-health-list').empty();
+			if (Array.isArray(health.checks)) {
+				$.each(health.checks, function (_, chk) {
+					var st = (chk.status === 'pass' || chk.status === 'warn' || chk.status === 'fail') ? chk.status : 'warn';
+					var $li = $('<li/>').addClass('awe-health-item is-' + st);
+					var $top = $('<span/>').addClass('awe-health-item-top');
+					$top.append($('<strong/>').text(String(chk.label || '')));
+					$top.append($('<span/>').addClass('awe-health-pts').text(String(chk.points || 0) + '/' + String(chk.max || 0)));
+					$li.append($top);
+					$li.append($('<span/>').addClass('awe-health-detail').text(String(chk.detail || '')));
+					$list.append($li);
+				});
+			}
+		}
+
+		$('#awe-health-refresh-btn').on('click', function () {
+			if (!window.aweSeoAdmin || !aweSeoAdmin.ajaxUrl) {
+				return;
+			}
+			var $btn = $(this);
+			$btn.prop('disabled', true);
+
+			$.post(aweSeoAdmin.ajaxUrl, {
+				action: 'awe_seo_health_check',
+				nonce: aweSeoAdmin.aiNonce
+			}).done(function (res) {
+				if (res && res.success && res.data) {
+					renderHealthCard(res.data);
+				}
+			}).always(function () {
+				$btn.prop('disabled', false);
+			});
+		});
 
 		function showAiStatus(msg, isError) {
 			var $st = $('#awe-ai-status');
@@ -211,6 +263,8 @@
 			if (parsed.error) {
 				$('#awe-ai-apply-btn').prop('disabled', true);
 				$wrap.addClass('is-hidden');
+				$('#awe-preview-empty').removeClass('is-hidden');
+				$('#awe-preview-count').addClass('is-hidden').text('');
 				showAiStatus(parsed.error, true);
 				return;
 			}
@@ -236,9 +290,21 @@
 				$tbody.append($tr);
 			});
 
+			$('#awe-preview-empty').addClass('is-hidden');
+			$('#awe-preview-count')
+				.removeClass('is-hidden')
+				.text(parsed.posts.length + ' post(s) · ' + parsed.images.length + ' image(s)');
+
 			$wrap.append($table).removeClass('is-hidden');
 			$('#awe-ai-apply-btn').prop('disabled', false);
-			showAiStatus('Preview ready: ' + parsed.posts.length + ' post(s) and ' + parsed.images.length + ' image(s). Click "Apply All Changes" to save.', false);
+			showAiStatus('Preview ready on the right panel: ' + parsed.posts.length + ' post(s) and ' + parsed.images.length + ' image(s). Click "Apply All Changes" to save.', false);
+
+			if (window.innerWidth < 1200) {
+				var $card = $('.awe-preview-card');
+				if ($card.length) {
+					$('html, body').animate({ scrollTop: $card.offset().top - 42 }, 250);
+				}
+			}
 		});
 
 		$('#awe-ai-apply-btn').on('click', function () {
@@ -255,6 +321,9 @@
 				payload: raw
 			}).done(function (res) {
 				if (res && res.success && res.data) {
+					if (res.data.health) {
+						renderHealthCard(res.data.health);
+					}
 					showAiStatus(
 						'Saved! Updated ' + (res.data.updated_posts || 0) + ' post(s)/CPT(s) and ' + (res.data.updated_images || 0) + ' image alt(s).' +
 						(res.data.skipped ? ' (Skipped: ' + res.data.skipped + ')' : ''),

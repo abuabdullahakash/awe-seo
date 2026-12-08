@@ -4,6 +4,15 @@ All notable changes to **AWE SEO** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-09
+
+### Added
+- **Live Technical SEO Health Score (`includes/class-ai-assistant.php`):** Added `compute_health_score()` and `wp_ajax_awe_seo_health_check` scoring 10 verifiable technical checks (`0–100`), refreshed on demand and automatically after Bulk Apply.
+- **Responsive 2-Column AI Auto-SEO Workspace (`includes/class-settings.php`, `assets/admin.css`, `assets/admin.js`):** Moves the **Live Technical SEO Score** and **Live Changes Preview** into a sticky right-hand column on displays `>= 1200px`, stacking cleanly below on smaller viewports.
+
+### Changed
+- **Internal Builder Template Exclusion (`awe-seo.php`, `includes/class-meta-box.php`):** Added `AWE_SEO::get_indexable_post_types()` so `elementor_library`, `jet-engine`, `jet-popup`, and block templates are automatically excluded from AI scans, health checks, and SEO meta boxes.
+
 ## [1.1.0] - 2026-12-09
 
 ### Added

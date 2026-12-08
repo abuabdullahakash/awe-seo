@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       AWE SEO
- * Description:       Zero-bloat technical SEO engine for WordPress — custom meta titles & descriptions, auto-excerpts, Auto Image Alt, Zero-API-Key AI Auto-SEO, Open Graph, JSON-LD Schema, native XML Sitemap hygiene, and 301 Redirects.
- * Version:           1.1.0
+ * Description:       Zero-bloat technical SEO engine for WordPress — custom meta titles & descriptions, auto-excerpts, Auto Image Alt, Zero-API-Key AI Auto-SEO, Live Technical SEO Score, Open Graph, JSON-LD Schema, XML Sitemap hygiene, and 301 Redirects.
+ * Version:           1.2.0
  * Requires at least: 5.8
  * Tested up to:      7.2
  * Requires PHP:      7.4
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AWE_SEO_VERSION', '1.1.0' );
+define( 'AWE_SEO_VERSION', '1.2.0' );
 define( 'AWE_SEO_FILE', __FILE__ );
 define( 'AWE_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AWE_SEO_URL', plugin_dir_url( __FILE__ ) );
@@ -126,6 +126,42 @@ if ( ! class_exists( 'AWE_SEO' ) ) {
 		 */
 		public static function flush_cache() {
 			self::$settings_cache = null;
+		}
+
+		/**
+		 * Return public indexable post types, excluding internal builder templates.
+		 *
+		 * @return array
+		 */
+		public static function get_indexable_post_types() {
+			$types = get_post_types( [ 'public' => true ], 'names' );
+			if ( ! is_array( $types ) ) {
+				return [];
+			}
+
+			$excluded = [
+				'attachment',
+				'elementor_library',
+				'e-floating-buttons',
+				'jet-engine',
+				'jet-smart-filters',
+				'jet-theme-core',
+				'jet-popup',
+				'jet-menu',
+				'ct_template',
+				'bricks_template',
+				'fl-builder-template',
+				'wp_block',
+				'wp_template',
+				'wp_template_part',
+				'wp_navigation',
+			];
+
+			foreach ( $excluded as $internal ) {
+				unset( $types[ $internal ] );
+			}
+
+			return array_values( (array) apply_filters( 'awe_seo_indexable_post_types', $types ) );
 		}
 
 		/**
