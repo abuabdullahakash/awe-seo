@@ -1,8 +1,8 @@
 # AWE SEO
 
-Zero-bloat technical SEO engine for WordPress — custom meta titles & descriptions, auto-excerpts, Open Graph & Twitter Cards, valid JSON-LD `@graph` Schema, native XML Sitemap hygiene, and a hardened 301/302 Redirect Manager with **0 KB frontend CSS/JS overhead**.
+Zero-bloat technical SEO engine for WordPress — custom meta titles & descriptions, auto-excerpts, **Auto Image `alt` Fallback**, **Zero-API-Key AI Auto-SEO** bulk optimizer, Open Graph & Twitter Cards, valid JSON-LD `@graph` Schema, native XML Sitemap hygiene, and a hardened 301/302 Redirect Manager with **0 KB frontend CSS/JS overhead**.
 
-[![Download Plugin ZIP](https://img.shields.io/badge/Download%20Plugin%20ZIP-v1.0.0%20(1--Click%20Install)-2563eb?style=for-the-badge&logo=wordpress&logoColor=white)](https://github.com/abuabdullahakash/awe-seo/releases/latest/download/awe-seo.zip)
+[![Download Plugin ZIP](https://img.shields.io/badge/Download%20Plugin%20ZIP-v1.1.0%20(1--Click%20Install)-2563eb?style=for-the-badge&logo=wordpress&logoColor=white)](https://github.com/abuabdullahakash/awe-seo/releases/latest/download/awe-seo.zip)
 
 [![CI](https://github.com/abuabdullahakash/awe-seo/actions/workflows/ci.yml/badge.svg)](https://github.com/abuabdullahakash/awe-seo/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/abuabdullahakash/awe-seo?label=release)](https://github.com/abuabdullahakash/awe-seo/releases/latest)
@@ -19,6 +19,8 @@ Zero-bloat technical SEO engine for WordPress — custom meta titles & descripti
 Most WordPress SEO plugins bundle heavy React dashboards, cron jobs, upsell banners, custom database tables, and arbitrary "traffic-light" keyword scores that slow down wp-admin without improving rankings. **AWE SEO** focuses strictly on the technical signals that actually move indexing, CTR, and rich snippet eligibility:
 
 - **0 KB Frontend Payload:** Enqueues zero stylesheets or scripts on visitor-facing pages.
+- **Zero-API-Key AI Auto-SEO Bulk Engine:** Scan all published Pages, Posts, CPTs (including JetEngine meta text), and Images with missing `alt` attributes into a ready-to-copy prompt, generate optimized metadata in any AI chat (ChatGPT, Gemini, Antigravity, Muse AI), preview safely, and bulk apply in 1 click without paying for API keys or hitting host fetch limits.
+- **Auto Image `alt` & Smart Description Fallbacks:** Automatically sets readable `alt` text on new uploads, fills empty `<img alt="">` attributes on singular content, and derives safe custom-field fallbacks when post editors are empty.
 - **Per-Post / CPT Meta Box + Live Google SERP Preview:** Override title, description (with clean 155-character shortcode-stripped auto-excerpt fallback), canonical URL, OG image, and `noindex`/`nofollow`.
 - **Open Graph & Twitter Cards:** Clean social previews for Google, LinkedIn, Facebook, X, and WhatsApp.
 - **Validated JSON-LD `@graph` Schema:** Emits `Organization` or `Person`, `WebSite` (`SearchAction`), `WebPage`, `BlogPosting` (on posts), and `BreadcrumbList` — safe from `</script>` injection.
@@ -38,9 +40,10 @@ awe-seo/
 ├── CHANGELOG.md                     # Release history
 ├── LICENSE                          # GNU GPLv2+
 ├── includes/
-│   ├── class-settings.php           # Settings API, strict sanitization & 4-tab admin UI
+│   ├── class-settings.php           # Settings API, strict sanitization & 5-tab admin UI
 │   ├── class-meta-box.php           # Post/CPT SERP preview meta box & admin SEO column
-│   ├── class-frontend.php           # <head> meta, canonical, wp_robots, OG & Twitter cards
+│   ├── class-ai-assistant.php       # Zero-API-Key AI scan, prompt generator & bulk JSON apply
+│   ├── class-frontend.php           # <head> meta, auto image alt, canonical, wp_robots, OG & Twitter cards
 │   ├── class-schema.php             # Schema.org JSON-LD @graph builder
 │   ├── class-sitemap.php            # Core wp-sitemap.xml noindex/user exclusion filters
 │   └── class-redirects.php          # Safe 301/302 redirect engine & attachment redirects

@@ -20,6 +20,9 @@ if ( ! class_exists( 'AWE_SEO_Frontend' ) ) {
 			add_filter( 'wp_robots', [ $this, 'filter_wp_robots' ], 20 );
 			add_action( 'wp_head', [ $this, 'maybe_remove_core_canonical' ], 1 );
 			add_action( 'wp_head', [ $this, 'render_head_tags' ], 2 );
+			add_action( 'add_attachment', [ $this, 'maybe_set_upload_alt' ] );
+			add_filter( 'wp_get_attachment_image_attributes', [ $this, 'filter_image_alt_attr' ], 20, 3 );
+			add_filter( 'the_content', [ $this, 'filter_content_missing_alts' ], 20 );
 		}
 
 		/**
@@ -152,7 +155,23 @@ if ( ! class_exists( 'AWE_SEO_Frontend' ) ) {
 					if ( '' !== $custom ) {
 						return $custom;
 					}
-					return self::generate_auto_description( $post );
+					$auto = self::generate_auto_description( $post );
+					if ( '' !== $auto ) {
+						return $auto;
+					}
+					if ( '1' === $settings['smart_desc_fallback'] ) {
+						$meta_excerpt = self::extract_safe_meta_excerpt( $post->ID );
+						if ( '' !== $meta_excerpt ) {
+							return self::trim_to_length( $meta_excerpt, 155 );
+						}
+						$tagline  = trim( (string) get_bloginfo( 'description' ) );
+						$fallback = trim( (string) get_the_title( $post ) );
+						if ( '' !== $tagline ) {
+							$fallback .= ' — ' . $tagline;
+						}
+						return self::trim_to_length( $fallback, 155 );
+					}
+					return '';
 				}
 			}
 
@@ -204,6 +223,157 @@ if ( ! class_exists( 'AWE_SEO_Frontend' ) ) {
 		}
 
 		/**
+		 * Extract readable text excerpt from public custom post meta safely.
+		 *
+		 * @param int $post_id Post ID.
+		 * @return string
+		 */
+		public static function extract_safe_meta_excerpt( $post_id ) {
+			return AWE_SEO::extract_safe_meta_excerpt( $post_id );
+		}
+
+		/**
+		 * Convert an image filename into clean human-readable alt text.
+		 *
+		 * @param string $filename Raw filename or path.
+		 * @return string
+		 */
+		public static function clean_filename_to_alt( $filename ) {
+			$name = pathinfo( wp_basename( (string) $filename ), PATHINFO_FILENAME );
+			// Remove common WordPress resize/crop suffixes.
+			$name = preg_replace( '/(?:-\d+x\d+|-scaled|-rotated)+$/i', '', (string) $name );
+			$name = preg_replace( '/[-_]+/', ' ', (string) $name );
+			$name = preg_replace( '/\s+/u', ' ', trim( (string) $name ) );
+
+			if ( strlen( $name ) < 2 || preg_match( '/^\d+$/', $name ) ) {
+				return '';
+			}
+
+			return ucwords( strtolower( $name ) );
+		}
+
+		/**
+		 * Automatically set clean alt text on new image uploads if empty.
+		 *
+		 * @param int $attachment_id Attachment post ID.
+		 * @return void
+		 */
+		public function maybe_set_upload_alt( $attachment_id ) {
+			$settings = AWE_SEO::get_settings();
+			if ( '1' !== $settings['auto_image_alt'] || ! wp_attachment_is_image( $attachment_id ) ) {
+				return;
+			}
+
+			$existing = trim( (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ) );
+			if ( '' !== $existing ) {
+				return;
+			}
+
+			$file = (string) get_post_meta( $attachment_id, '_wp_attached_file', true );
+			$alt  = '' !== $file ? self::clean_filename_to_alt( $file ) : '';
+			if ( '' === $alt ) {
+				$alt = trim( (string) get_the_title( $attachment_id ) );
+			}
+
+			if ( '' !== $alt ) {
+				update_post_meta( $attachment_id, '_wp_attachment_image_alt', sanitize_text_field( $alt ) );
+			}
+		}
+
+		/**
+		 * Populate missing alt attributes on wp_get_attachment_image output.
+		 *
+		 * @param array        $attr       Image attributes.
+		 * @param WP_Post|int  $attachment Attachment post object or ID.
+		 * @param string|array $size       Image size.
+		 * @return array
+		 */
+		public function filter_image_alt_attr( $attr, $attachment, $size = '' ) {
+			$settings = AWE_SEO::get_settings();
+			if ( '1' !== $settings['auto_image_alt'] || ! is_array( $attr ) ) {
+				return $attr;
+			}
+
+			if ( isset( $attr['alt'] ) && '' !== trim( (string) $attr['alt'] ) ) {
+				return $attr;
+			}
+
+			$att_id = ( $attachment instanceof WP_Post ) ? $attachment->ID : absint( $attachment );
+			$alt    = '';
+
+			if ( $att_id > 0 ) {
+				$file = (string) get_post_meta( $att_id, '_wp_attached_file', true );
+				$alt  = '' !== $file ? self::clean_filename_to_alt( $file ) : '';
+				if ( '' === $alt ) {
+					$alt = self::clean_filename_to_alt( (string) get_the_title( $att_id ) );
+				}
+			}
+
+			if ( '' === $alt && is_singular() ) {
+				$alt = trim( wp_strip_all_tags( (string) get_the_title( get_queried_object_id() ) ) );
+			}
+
+			if ( '' !== $alt ) {
+				$attr['alt'] = $alt;
+			}
+
+			return $attr;
+		}
+
+		/**
+		 * Fill missing or empty alt attributes in singular post HTML without touching existing non-empty alts.
+		 *
+		 * @param string $content Post HTML content.
+		 * @return string
+		 */
+		public static function filter_content_missing_alts( $content ) {
+			$settings = AWE_SEO::get_settings();
+			if ( '1' !== $settings['auto_image_alt'] || ! is_string( $content ) || false === strpos( $content, '<img' ) ) {
+				return $content;
+			}
+
+			if ( ! is_singular() ) {
+				return $content;
+			}
+
+			$post_title = trim( wp_strip_all_tags( (string) get_the_title( get_queried_object_id() ) ) );
+
+			return (string) preg_replace_callback(
+				'/<img\b[^>]*>/i',
+				static function ( $matches ) use ( $post_title ) {
+					$tag = $matches[0];
+
+					if ( preg_match( '/\balt\s*=\s*(["\'])(.*?)\1/i', $tag, $alt_match ) ) {
+						if ( '' !== trim( $alt_match[2] ) ) {
+							return $tag;
+						}
+					}
+
+					$fallback = '';
+					if ( preg_match( '/\bsrc\s*=\s*(["\'])([^"\']+)\1/i', $tag, $src_match ) ) {
+						$path     = (string) wp_parse_url( $src_match[2], PHP_URL_PATH );
+						$fallback = AWE_SEO_Frontend::clean_filename_to_alt( $path );
+					}
+					if ( '' === $fallback ) {
+						$fallback = $post_title;
+					}
+					if ( '' === $fallback ) {
+						return $tag;
+					}
+
+					$escaped = esc_attr( $fallback );
+
+					if ( preg_match( '/\balt\s*=\s*(["\'])\s*\1/i', $tag ) ) {
+						return preg_replace( '/\balt\s*=\s*(["\'])\s*\1/i', 'alt="' . $escaped . '"', $tag, 1 );
+					}
+
+					return preg_replace( '/^<img\b/i', '<img alt="' . $escaped . '"', $tag, 1 );
+				},
+				$content
+			);
+		}
+
+		/**
 		 * Trim text cleanly at word boundary without breaking UTF-8 characters.
 		 *
 		 * @param string $text   Input text.
@@ -211,25 +381,7 @@ if ( ! class_exists( 'AWE_SEO_Frontend' ) ) {
 		 * @return string
 		 */
 		public static function trim_to_length( $text, $length = 155 ) {
-			$text = preg_replace( '/\s+/u', ' ', trim( (string) $text ) );
-			if ( '' === $text ) {
-				return '';
-			}
-
-			$strlen_fn = function_exists( 'mb_strlen' ) ? 'mb_strlen' : 'strlen';
-			$substr_fn = function_exists( 'mb_substr' ) ? 'mb_substr' : 'substr';
-
-			if ( $strlen_fn( $text ) <= $length ) {
-				return $text;
-			}
-
-			$cut = $substr_fn( $text, 0, max( 1, $length - 3 ) );
-			$last_space = strrpos( $cut, ' ' );
-			if ( false !== $last_space && $last_space > 40 ) {
-				$cut = substr( $cut, 0, $last_space );
-			}
-
-			return rtrim( $cut, " \t\n\r\0\x0B.,;:" ) . '...';
+			return AWE_SEO::trim_words_chars( $text, $length );
 		}
 
 		/**

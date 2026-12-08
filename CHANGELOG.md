@@ -4,6 +4,13 @@ All notable changes to **AWE SEO** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-09
+
+### Added
+- **Zero-API-Key AI Auto-SEO Engine (`includes/class-ai-assistant.php`):** Added `AI Auto-SEO` tab in `Settings > AWE SEO` with scoped site scanning (Posts, Pages, CPTs, safe JetEngine meta excerpts, and missing image `alt`s), structured prompt & Audit JSON export, XSS-safe preview table, and 1-click bulk apply via nonce/capability-checked AJAX (`max 512 KB`, `300` items/request, HTML/tag sanitization).
+- **Auto Image `alt` Fallback (`includes/class-frontend.php`):** Automatically populates clean human-readable `alt` text on media upload (`add_attachment`), `wp_get_attachment_image_attributes`, and missing/empty `<img>` `alt` attributes inside singular `the_content` without touching existing `alt` text.
+- **Smart Meta Description Fallback (`awe-seo.php`, `includes/class-frontend.php`):** Extracts safe non-credential public custom meta text or `Title — Tagline` fallback for pages whose core post content is empty.
+
 ## [1.0.0] - 2026-12-09
 
 ### Added

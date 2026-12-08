@@ -91,13 +91,20 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 				true
 			);
 
+			$localize = [
+				'mediaTitle'  => esc_html__( 'Select Social Share / Logo Image', 'awe-seo' ),
+				'mediaButton' => esc_html__( 'Use This Image', 'awe-seo' ),
+			];
+
+			if ( 'settings_page_awe-seo' === $hook_suffix ) {
+				$localize['ajaxUrl'] = admin_url( 'admin-ajax.php' );
+				$localize['aiNonce'] = wp_create_nonce( 'awe_seo_ai_nonce' );
+			}
+
 			wp_localize_script(
 				'awe-seo-admin',
 				'aweSeoAdmin',
-				[
-					'mediaTitle'  => esc_html__( 'Select Social Share / Logo Image', 'awe-seo' ),
-					'mediaButton' => esc_html__( 'Use This Image', 'awe-seo' ),
-				]
+				$localize
 			);
 		}
 
@@ -129,7 +136,7 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 
 			$clean['social_profiles'] = self::sanitize_url_lines( isset( $input['social_profiles'] ) ? wp_unslash( (string) $input['social_profiles'] ) : '' );
 
-			$booleans = [ 'noindex_search', 'noindex_date', 'noindex_author', 'redirect_attachments' ];
+			$booleans = [ 'noindex_search', 'noindex_date', 'noindex_author', 'redirect_attachments', 'auto_image_alt', 'smart_desc_fallback' ];
 			foreach ( $booleans as $key ) {
 				$clean[ $key ] = ! empty( $input[ $key ] ) ? '1' : '0';
 			}
@@ -209,7 +216,7 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 
 			$settings    = AWE_SEO::get_settings();
 			$active_tab  = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'general';
-			$valid_tabs  = [ 'general', 'schema', 'indexing', 'redirects' ];
+			$valid_tabs  = [ 'general', 'schema', 'indexing', 'redirects', 'ai' ];
 			if ( ! in_array( $active_tab, $valid_tabs, true ) ) {
 				$active_tab = 'general';
 			}
@@ -249,10 +256,11 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 				<?php endif; ?>
 
 				<nav class="nav-tab-wrapper awe-seo-tabs" aria-label="<?php esc_attr_e( 'AWE SEO Sections', 'awe-seo' ); ?>">
-					<a href="#general" data-awe-tab="general" class="nav-tab <?php echo 'redirects' !== $active_tab && 'schema' !== $active_tab && 'indexing' !== $active_tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'General & Meta', 'awe-seo' ); ?></a>
+					<a href="#general" data-awe-tab="general" class="nav-tab <?php echo 'general' === $active_tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'General & Meta', 'awe-seo' ); ?></a>
 					<a href="#schema" data-awe-tab="schema" class="nav-tab <?php echo 'schema' === $active_tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Schema & Social', 'awe-seo' ); ?></a>
 					<a href="#indexing" data-awe-tab="indexing" class="nav-tab <?php echo 'indexing' === $active_tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Indexing & Sitemap', 'awe-seo' ); ?></a>
 					<a href="#redirects" data-awe-tab="redirects" class="nav-tab <?php echo 'redirects' === $active_tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( '301 Redirects', 'awe-seo' ); ?></a>
+					<a href="#ai" data-awe-tab="ai" class="nav-tab <?php echo 'ai' === $active_tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'AI Auto-SEO', 'awe-seo' ); ?></a>
 				</nav>
 
 				<!-- Form A: Settings API for General, Schema & Social, and Indexing & Sitemap -->
@@ -386,6 +394,21 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 								</td>
 							</tr>
 							<tr>
+								<th scope="row"><?php esc_html_e( 'Automatic Fallbacks', 'awe-seo' ); ?></th>
+								<td>
+									<fieldset>
+										<label>
+											<input type="checkbox" name="<?php echo esc_attr( AWE_SEO_OPTION ); ?>[auto_image_alt]" value="1" <?php checked( $settings['auto_image_alt'], '1' ); ?> />
+											<?php esc_html_e( 'Auto Image Alt Fallback (sets clean alt from filename on upload & fills empty img alt tags on pages)', 'awe-seo' ); ?>
+										</label><br />
+										<label>
+											<input type="checkbox" name="<?php echo esc_attr( AWE_SEO_OPTION ); ?>[smart_desc_fallback]" value="1" <?php checked( $settings['smart_desc_fallback'], '1' ); ?> />
+											<?php esc_html_e( 'Smart Meta Description Fallback (uses safe custom/JetEngine meta & site tagline when post content is empty)', 'awe-seo' ); ?>
+										</label>
+									</fieldset>
+								</td>
+							</tr>
+							<tr>
 								<th scope="row"><?php esc_html_e( 'XML Sitemap Status', 'awe-seo' ); ?></th>
 								<td>
 									<p>
@@ -398,7 +421,7 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 						</table>
 					</div>
 
-					<div class="awe-seo-submit-row <?php echo 'redirects' === $active_tab ? 'is-hidden' : ''; ?>">
+					<div class="awe-seo-submit-row <?php echo in_array( $active_tab, [ 'redirects', 'ai' ], true ) ? 'is-hidden' : ''; ?>">
 						<?php submit_button( esc_html__( 'Save SEO Settings', 'awe-seo' ) ); ?>
 					</div>
 				</form>
@@ -458,6 +481,47 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 							<?php submit_button( esc_html__( 'Save Redirects', 'awe-seo' ), 'primary', 'submit', false ); ?>
 						</p>
 					</form>
+				</div>
+
+				<!-- Panel E: Zero-API-Key AI Auto-SEO Engine (outside Form A to avoid nested forms) -->
+				<div id="awe-tab-ai" class="awe-seo-panel <?php echo 'ai' === $active_tab ? 'is-active' : ''; ?>">
+					<div class="awe-ai-card">
+						<h2><?php esc_html_e( 'Zero-API-Key AI Auto-SEO', 'awe-seo' ); ?></h2>
+						<p class="description">
+							<?php esc_html_e( 'Scan your entire WordPress site (Pages, Posts, CPTs, JetEngine content & Images) into a structured prompt, optimize all titles, meta descriptions & image alt text in any free AI assistant (ChatGPT, Gemini, Antigravity, Muse AI), and bulk apply with 1 click — zero API keys or external fetch issues.', 'awe-seo' ); ?>
+						</p>
+
+						<div class="awe-ai-step">
+							<h3><?php esc_html_e( 'Step 1 — Scan Site & Copy AI Prompt', 'awe-seo' ); ?></h3>
+							<div class="awe-ai-scope-row">
+								<label><input type="radio" name="awe_ai_scope" value="missing" checked="checked" /> <?php esc_html_e( 'Missing / Empty SEO Only (Recommended)', 'awe-seo' ); ?></label>
+								<label><input type="radio" name="awe_ai_scope" value="all" /> <?php esc_html_e( 'All Published Posts, CPTs & Images', 'awe-seo' ); ?></label>
+								<button type="button" class="button button-primary" id="awe-ai-scan-btn"><?php esc_html_e( 'Scan Site & Generate AI Prompt', 'awe-seo' ); ?></button>
+							</div>
+
+							<div id="awe-ai-stats" class="awe-ai-stats is-hidden"></div>
+
+							<div id="awe-ai-prompt-wrap" class="awe-ai-block is-hidden">
+								<textarea id="awe-ai-prompt-box" rows="9" class="large-text code" readonly="readonly"></textarea>
+								<p class="awe-ai-btn-row">
+									<button type="button" class="button button-secondary" id="awe-ai-copy-btn"><?php esc_html_e( 'Copy Prompt', 'awe-seo' ); ?></button>
+									<button type="button" class="button button-secondary" id="awe-ai-download-btn"><?php esc_html_e( 'Download Audit JSON', 'awe-seo' ); ?></button>
+									<span id="awe-ai-copy-msg" class="awe-ai-inline-msg"></span>
+								</p>
+							</div>
+						</div>
+
+						<div class="awe-ai-step">
+							<h3><?php esc_html_e( 'Step 2 — Paste AI JSON Output, Preview & Apply All', 'awe-seo' ); ?></h3>
+							<textarea id="awe-ai-json-input" rows="8" class="large-text code" placeholder='{"posts":[{"id":123,"seo_title":"...","seo_description":"..."}],"images":[{"id":456,"alt_text":"..."}]}'></textarea>
+							<p class="awe-ai-btn-row">
+								<button type="button" class="button button-secondary" id="awe-ai-preview-btn"><?php esc_html_e( 'Preview Changes', 'awe-seo' ); ?></button>
+								<button type="button" class="button button-primary" id="awe-ai-apply-btn" disabled="disabled"><?php esc_html_e( 'Apply All Changes', 'awe-seo' ); ?></button>
+							</p>
+							<div id="awe-ai-status" class="awe-ai-status is-hidden"></div>
+							<div id="awe-ai-preview-wrap" class="awe-ai-preview-wrap is-hidden"></div>
+						</div>
+					</div>
 				</div>
 			</div>
 			<?php

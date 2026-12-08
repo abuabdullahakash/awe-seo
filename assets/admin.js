@@ -37,7 +37,7 @@
 			$('.awe-seo-panel').removeClass('is-active');
 			$('#awe-tab-' + tab).addClass('is-active');
 
-			if (tab === 'redirects') {
+			if (tab === 'redirects' || tab === 'ai') {
 				$('.awe-seo-submit-row').addClass('is-hidden');
 			} else {
 				$('.awe-seo-submit-row').removeClass('is-hidden');
@@ -99,6 +99,177 @@
 			} else {
 				$(this).closest('tr').find('input').val('');
 			}
+		});
+
+		// Zero-API-Key AI Auto-SEO Workflow.
+		var latestAuditJson = null;
+
+		function showAiStatus(msg, isError) {
+			var $st = $('#awe-ai-status');
+			$st.removeClass('is-hidden is-success is-error')
+				.addClass(isError ? 'is-error' : 'is-success')
+				.text(msg);
+		}
+
+		function parseClientAiJson(raw) {
+			var trimmed = $.trim(raw || '');
+			if (!trimmed) {
+				return { error: 'Please paste the JSON returned by your AI assistant.' };
+			}
+			var clean = trimmed
+				.replace(/^\s*```(?:json)?\s*/i, '')
+				.replace(/\s*```\s*$/, '');
+			try {
+				var obj = JSON.parse(clean);
+				if (!obj || typeof obj !== 'object') {
+					return { error: 'JSON root must be an object with "posts" and/or "images".' };
+				}
+				var posts = Array.isArray(obj.posts) ? obj.posts : [];
+				var images = Array.isArray(obj.images) ? obj.images : [];
+				if (!posts.length && !images.length) {
+					return { error: 'No "posts" or "images" entries found in the JSON.' };
+				}
+				return { posts: posts, images: images };
+			} catch (err) {
+				return { error: 'Invalid JSON syntax: ' + err.message };
+			}
+		}
+
+		$('#awe-ai-scan-btn').on('click', function () {
+			if (!window.aweSeoAdmin || !aweSeoAdmin.ajaxUrl) {
+				return;
+			}
+			var $btn = $(this);
+			var scope = $('input[name="awe_ai_scope"]:checked').val() || 'missing';
+			$btn.prop('disabled', true);
+			$('#awe-ai-copy-msg').text('');
+
+			$.post(aweSeoAdmin.ajaxUrl, {
+				action: 'awe_seo_ai_scan',
+				nonce: aweSeoAdmin.aiNonce,
+				scope: scope
+			}).done(function (res) {
+				if (!res || !res.success || !res.data) {
+					showAiStatus('Scan failed. Please reload and try again.', true);
+					return;
+				}
+				var st = res.data.stats || {};
+				latestAuditJson = res.data.audit || {};
+				$('#awe-ai-stats').removeClass('is-hidden').text(
+					'Posts/CPTs scanned: ' + (st.total_posts || 0) + ' (missing SEO: ' + (st.missing_posts || 0) + ', queued: ' + (st.queued_posts || 0) + ')  |  ' +
+					'Images scanned: ' + (st.total_images || 0) + ' (missing alt: ' + (st.missing_images || 0) + ', queued: ' + (st.queued_images || 0) + ')'
+				);
+				$('#awe-ai-prompt-box').val(res.data.prompt || '');
+				$('#awe-ai-prompt-wrap').removeClass('is-hidden');
+			}).fail(function (xhr) {
+				var msg = (xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message) || 'Scan request failed.';
+				showAiStatus(msg, true);
+			}).always(function () {
+				$btn.prop('disabled', false);
+			});
+		});
+
+		$('#awe-ai-copy-btn').on('click', function () {
+			var text = $('#awe-ai-prompt-box').val() || '';
+			if (!text) {
+				return;
+			}
+			function markCopied() {
+				$('#awe-ai-copy-msg').text('Copied! Now paste into Antigravity, ChatGPT, Gemini, or Muse AI.');
+			}
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(text).then(markCopied).catch(function () {
+					$('#awe-ai-prompt-box').trigger('focus').trigger('select');
+					document.execCommand('copy');
+					markCopied();
+				});
+			} else {
+				$('#awe-ai-prompt-box').trigger('focus').trigger('select');
+				document.execCommand('copy');
+				markCopied();
+			}
+		});
+
+		$('#awe-ai-download-btn').on('click', function () {
+			if (!latestAuditJson) {
+				return;
+			}
+			var blob = new Blob([JSON.stringify(latestAuditJson, null, 2)], { type: 'application/json' });
+			var url = URL.createObjectURL(blob);
+			var a = document.createElement('a');
+			a.href = url;
+			a.download = 'awe-seo-audit.json';
+			document.body.appendChild(a);
+			a.click();
+			document.body.removeChild(a);
+			URL.revokeObjectURL(url);
+		});
+
+		$('#awe-ai-preview-btn').on('click', function () {
+			var parsed = parseClientAiJson($('#awe-ai-json-input').val());
+			var $wrap = $('#awe-ai-preview-wrap').empty();
+			if (parsed.error) {
+				$('#awe-ai-apply-btn').prop('disabled', true);
+				$wrap.addClass('is-hidden');
+				showAiStatus(parsed.error, true);
+				return;
+			}
+
+			var $table = $('<table class="widefat striped"><thead><tr><th>Type</th><th>ID</th><th>Title / Target</th><th>Details</th></tr></thead><tbody></tbody></table>');
+			var $tbody = $table.find('tbody');
+
+			$.each(parsed.posts, function (_, item) {
+				var $tr = $('<tr/>');
+				$tr.append($('<td/>').text('Post/CPT'));
+				$tr.append($('<td/>').text(String(item.id || '')));
+				$tr.append($('<td/>').text(String(item.seo_title || '—')));
+				$tr.append($('<td/>').text(String(item.seo_description || '—')));
+				$tbody.append($tr);
+			});
+
+			$.each(parsed.images, function (_, item) {
+				var $tr = $('<tr/>');
+				$tr.append($('<td/>').text('Image Alt'));
+				$tr.append($('<td/>').text(String(item.id || '')));
+				$tr.append($('<td/>').text('—'));
+				$tr.append($('<td/>').text(String(item.alt_text || '—')));
+				$tbody.append($tr);
+			});
+
+			$wrap.append($table).removeClass('is-hidden');
+			$('#awe-ai-apply-btn').prop('disabled', false);
+			showAiStatus('Preview ready: ' + parsed.posts.length + ' post(s) and ' + parsed.images.length + ' image(s). Click "Apply All Changes" to save.', false);
+		});
+
+		$('#awe-ai-apply-btn').on('click', function () {
+			if (!window.aweSeoAdmin || !aweSeoAdmin.ajaxUrl) {
+				return;
+			}
+			var raw = $('#awe-ai-json-input').val() || '';
+			var $btn = $(this);
+			$btn.prop('disabled', true);
+
+			$.post(aweSeoAdmin.ajaxUrl, {
+				action: 'awe_seo_ai_apply',
+				nonce: aweSeoAdmin.aiNonce,
+				payload: raw
+			}).done(function (res) {
+				if (res && res.success && res.data) {
+					showAiStatus(
+						'Saved! Updated ' + (res.data.updated_posts || 0) + ' post(s)/CPT(s) and ' + (res.data.updated_images || 0) + ' image alt(s).' +
+						(res.data.skipped ? ' (Skipped: ' + res.data.skipped + ')' : ''),
+						false
+					);
+				} else {
+					var msg = (res && res.data && res.data.message) || 'Apply failed.';
+					showAiStatus(msg, true);
+					$btn.prop('disabled', false);
+				}
+			}).fail(function (xhr) {
+				var msg = (xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message) || 'Apply request failed.';
+				showAiStatus(msg, true);
+				$btn.prop('disabled', false);
+			});
 		});
 	});
 })(jQuery);

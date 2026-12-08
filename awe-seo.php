@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       AWE SEO
- * Description:       Zero-bloat technical SEO engine for WordPress — custom meta titles & descriptions, auto-excerpts, Open Graph & Twitter Cards, JSON-LD Schema, native XML Sitemap hygiene, and a 301 Redirect Manager.
- * Version:           1.0.0
+ * Description:       Zero-bloat technical SEO engine for WordPress — custom meta titles & descriptions, auto-excerpts, Auto Image Alt, Zero-API-Key AI Auto-SEO, Open Graph, JSON-LD Schema, native XML Sitemap hygiene, and 301 Redirects.
+ * Version:           1.1.0
  * Requires at least: 5.8
  * Tested up to:      7.2
  * Requires PHP:      7.4
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AWE_SEO_VERSION', '1.0.0' );
+define( 'AWE_SEO_VERSION', '1.1.0' );
 define( 'AWE_SEO_FILE', __FILE__ );
 define( 'AWE_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AWE_SEO_URL', plugin_dir_url( __FILE__ ) );
@@ -93,6 +93,8 @@ if ( ! class_exists( 'AWE_SEO' ) ) {
 				'noindex_date'         => '1',
 				'noindex_author'       => '0',
 				'redirect_attachments' => '1',
+				'auto_image_alt'       => '1',
+				'smart_desc_fallback'  => '1',
 				'verify_google'        => '',
 				'verify_bing'          => '',
 			];
@@ -179,6 +181,7 @@ if ( ! class_exists( 'AWE_SEO' ) ) {
 
 			if ( is_admin() ) {
 				require_once AWE_SEO_DIR . 'includes/class-meta-box.php';
+				require_once AWE_SEO_DIR . 'includes/class-ai-assistant.php';
 			}
 
 			$conflict = self::detect_conflicting_seo_plugin();
@@ -190,6 +193,83 @@ if ( ! class_exists( 'AWE_SEO' ) ) {
 			require_once AWE_SEO_DIR . 'includes/class-frontend.php';
 			require_once AWE_SEO_DIR . 'includes/class-schema.php';
 			require_once AWE_SEO_DIR . 'includes/class-sitemap.php';
+		}
+
+		/**
+		 * Extract readable text excerpt from public custom post meta (e.g. JetEngine fields) safely.
+		 * Excludes private keys and any sensitive credential/token field names.
+		 *
+		 * @param int $post_id Post ID.
+		 * @return string
+		 */
+		public static function extract_safe_meta_excerpt( $post_id ) {
+			$all_meta = get_post_meta( (int) $post_id );
+			if ( ! is_array( $all_meta ) || empty( $all_meta ) ) {
+				return '';
+			}
+
+			$snippets = [];
+			foreach ( $all_meta as $key => $values ) {
+				if ( ! is_string( $key ) || '' === $key || 0 === strpos( $key, '_' ) ) {
+					continue;
+				}
+				if ( preg_match( '/pass|secret|token|key|auth|nonce|salt|hash|cookie|session|credit|card|smtp|email|phone|license/i', $key ) ) {
+					continue;
+				}
+				if ( ! is_array( $values ) ) {
+					continue;
+				}
+
+				foreach ( $values as $val ) {
+					if ( ! is_string( $val ) || '' === trim( $val ) || is_serialized( $val ) ) {
+						continue;
+					}
+					$clean = wp_strip_all_tags( strip_shortcodes( $val ), true );
+					$clean = preg_replace( '/\s+/u', ' ', trim( html_entity_decode( $clean, ENT_QUOTES, 'UTF-8' ) ) );
+					if ( strlen( $clean ) < 20 || is_numeric( $clean ) || preg_match( '#^https?://\S+$#i', $clean ) ) {
+						continue;
+					}
+					$snippets[] = $clean;
+					if ( count( $snippets ) >= 4 ) {
+						break 2;
+					}
+				}
+			}
+
+			if ( empty( $snippets ) ) {
+				return '';
+			}
+
+			return self::trim_words_chars( implode( ' — ', $snippets ), 220 );
+		}
+
+		/**
+		 * Trim text cleanly to max length at a word boundary.
+		 *
+		 * @param string $text   Input text.
+		 * @param int    $length Max characters.
+		 * @return string
+		 */
+		public static function trim_words_chars( $text, $length = 155 ) {
+			$text = preg_replace( '/\s+/u', ' ', trim( (string) $text ) );
+			if ( '' === $text ) {
+				return '';
+			}
+
+			$strlen_fn = function_exists( 'mb_strlen' ) ? 'mb_strlen' : 'strlen';
+			$substr_fn = function_exists( 'mb_substr' ) ? 'mb_substr' : 'substr';
+
+			if ( $strlen_fn( $text ) <= $length ) {
+				return $text;
+			}
+
+			$cut        = $substr_fn( $text, 0, max( 1, $length - 3 ) );
+			$last_space = strrpos( $cut, ' ' );
+			if ( false !== $last_space && $last_space > 40 ) {
+				$cut = substr( $cut, 0, $last_space );
+			}
+
+			return rtrim( $cut, " \t\n\r\0\x0B.,;:" ) . '...';
 		}
 
 		/**
