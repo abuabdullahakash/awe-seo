@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AWE SEO
  * Description:       Zero-bloat technical SEO engine for WordPress — custom meta titles & descriptions, auto-excerpts, Auto Image Alt, Zero-API-Key AI Auto-SEO, Live Technical SEO Score, Site Logo/Favicon OG & Schema fallbacks, safe reinstall data retention, JSON-LD Schema, XML Sitemap hygiene, and 301 Redirects.
- * Version:           1.3.0
+ * Version:           1.3.1
  * Requires at least: 5.8
  * Tested up to:      7.2
  * Requires PHP:      7.4
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AWE_SEO_VERSION', '1.3.0' );
+define( 'AWE_SEO_VERSION', '1.3.1' );
 define( 'AWE_SEO_FILE', __FILE__ );
 define( 'AWE_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AWE_SEO_URL', plugin_dir_url( __FILE__ ) );

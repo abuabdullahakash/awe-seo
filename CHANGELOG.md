@@ -4,6 +4,11 @@ All notable changes to **AWE SEO** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-09
+
+### Changed & Hardened
+- **Strict Zero-Freebie Technical SEO Scoring (`includes/class-ai-assistant.php`):** Removed vacuous `10/10` credit when pages lack custom SEO titles, enforced SERP length validation (`30-65` title, `110-165` description), rejected raw filename alts (`IMG_1234`) in image alt scoring, capped fallback OG/Schema credit below explicit configuration, and rebalanced 80% of points onto real on-page & structured data quality.
+
 ## [1.3.0] - 2026-12-09
 
 ### Added

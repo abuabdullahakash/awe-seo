@@ -3,7 +3,7 @@ Contributors: abuabdullahakash
 Tags: seo, meta tags, schema, open graph, redirects, sitemap
 Requires at least: 5.8
 Tested up to: 7.2
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -34,6 +34,9 @@ AWE SEO delivers clean technical SEO without heavy admin bloat, arbitrary keywor
 3. Customize individual posts, pages, or custom post types using the **AWE SEO** meta box.
 
 == Changelog ==
+
+= 1.3.1 =
+* Hardened **Technical SEO Health Score** to eliminate vacuous freebies (empty titles score `0/10` instead of `10/10`), validate title/description SERP lengths (`30-65` / `110-165`), penalize raw camera filename alts (`IMG_1234`), and weight 80% of the score toward real on-page SEO quality and Schema/OG readiness.
 
 = 1.3.0 =
 * **Safe Data Retention on Uninstall (`uninstall.php`):** Preserves all SEO settings, post meta, and 301 redirects by default during plugin deactivate/delete/reinstall cycles unless `delete_data_on_uninstall` is explicitly checked.

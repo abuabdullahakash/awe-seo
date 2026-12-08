@@ -546,7 +546,18 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 		}
 
 		/**
-		 * Compute real, verifiable 100-point Technical SEO Health Score.
+		 * Measure UTF-8 string length accurately.
+		 *
+		 * @param string $str Input string.
+		 * @return int
+		 */
+		private static function str_len( $str ) {
+			$str = (string) $str;
+			return function_exists( 'mb_strlen' ) ? mb_strlen( $str, 'UTF-8' ) : strlen( $str );
+		}
+
+		/**
+		 * Compute strict, zero-freebie 100-point Technical SEO Health Score.
 		 *
 		 * @return array
 		 */
@@ -554,96 +565,6 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 			$settings = AWE_SEO::get_settings();
 			$checks   = [];
 
-			// 1. HTTPS Enabled (10 pts).
-			$is_https = is_ssl() || 0 === strpos( (string) home_url( '/' ), 'https://' );
-			$checks[] = [
-				'label'  => __( 'HTTPS Enabled', 'awe-seo' ),
-				'status' => $is_https ? 'pass' : 'fail',
-				'points' => $is_https ? 10 : 0,
-				'max'    => 10,
-				'detail' => $is_https ? __( 'Site serves over HTTPS.', 'awe-seo' ) : __( 'Switch WordPress & Site URLs to https://.', 'awe-seo' ),
-			];
-
-			// 2. Search Engine Visibility (10 pts).
-			$blog_public = '1' === (string) get_option( 'blog_public', '1' );
-			$checks[]    = [
-				'label'  => __( 'Search Engine Visibility', 'awe-seo' ),
-				'status' => $blog_public ? 'pass' : 'fail',
-				'points' => $blog_public ? 10 : 0,
-				'max'    => 10,
-				'detail' => $blog_public ? __( 'Indexing allowed (blog_public = 1).', 'awe-seo' ) : __( 'Uncheck "Discourage search engines" in Reading Settings.', 'awe-seo' ),
-			];
-
-			// 3. No Conflicting SEO Plugin (10 pts).
-			$conflict    = AWE_SEO::detect_conflicting_seo_plugin();
-			$no_conflict = ( false === $conflict );
-			$checks[]    = [
-				'label'  => __( 'Conflict-Free SEO Head Output', 'awe-seo' ),
-				'status' => $no_conflict ? 'pass' : 'warn',
-				'points' => $no_conflict ? 10 : 0,
-				'max'    => 10,
-				'detail' => $no_conflict ? __( 'No competing SEO plugins active.', 'awe-seo' ) : sprintf( __( 'Paused due to %s.', 'awe-seo' ), $conflict ),
-			];
-
-			// 4. Homepage Meta Title & Description (10 pts).
-			$front_id       = ( 'page' === get_option( 'show_on_front' ) ) ? absint( get_option( 'page_on_front' ) ) : 0;
-			$front_title    = $front_id ? trim( (string) get_post_meta( $front_id, '_awe_seo_title', true ) ) : '';
-			$front_desc     = $front_id ? trim( (string) get_post_meta( $front_id, '_awe_seo_description', true ) ) : '';
-			$has_home_title = '' !== trim( (string) $settings['home_title'] ) || '' !== $front_title;
-			$has_home_desc  = '' !== trim( (string) $settings['home_description'] ) || '' !== $front_desc;
-			$home_pts       = ( $has_home_title ? 5 : 0 ) + ( $has_home_desc ? 5 : 0 );
-			$checks[]       = [
-				'label'  => __( 'Homepage SEO Title & Description', 'awe-seo' ),
-				'status' => 10 === $home_pts ? 'pass' : ( $home_pts > 0 ? 'warn' : 'fail' ),
-				'points' => $home_pts,
-				'max'    => 10,
-				'detail' => 10 === $home_pts ? __( 'Both title and description configured.', 'awe-seo' ) : __( 'Set Homepage Title & Description in General & Meta.', 'awe-seo' ),
-			];
-
-			// 5. HTTPS Default OG Image (10 pts) — supports automatic Site Logo / Favicon fallback.
-			$fallback_logo = AWE_SEO::get_site_fallback_image_url();
-			$effective_og  = '' !== trim( (string) $settings['default_og_image'] )
-				? AWE_SEO::normalize_scheme( $settings['default_og_image'] )
-				: $fallback_logo;
-			$og_https = 0 === strpos( $effective_og, 'https://' );
-			$checks[] = [
-				'label'  => __( 'HTTPS Default Social Image (OG)', 'awe-seo' ),
-				'status' => $og_https ? 'pass' : ( '' !== $effective_og ? 'warn' : 'fail' ),
-				'points' => $og_https ? 10 : 0,
-				'max'    => 10,
-				'detail' => $og_https
-					? ( '' !== trim( (string) $settings['default_og_image'] ) ? __( 'Default HTTPS og:image configured.', 'awe-seo' ) : __( 'Active via Site Logo / Favicon HTTPS fallback.', 'awe-seo' ) )
-					: __( 'Set an https:// Default OG Image or WP Site Logo/Icon.', 'awe-seo' ),
-			];
-
-			// 6. JSON-LD Schema Identity & Social Profiles (10 pts).
-			$effective_name = '' !== trim( (string) $settings['schema_name'] )
-				? trim( (string) $settings['schema_name'] )
-				: trim( (string) get_bloginfo( 'name' ) );
-			$effective_logo = '' !== trim( (string) $settings['schema_logo'] )
-				? AWE_SEO::normalize_scheme( $settings['schema_logo'] )
-				: $fallback_logo;
-			$has_identity = '' !== $effective_name && 0 === strpos( $effective_logo, 'https://' );
-			$social_lines = preg_split( '/\r\n|\r|\n/', trim( (string) $settings['social_profiles'] ) );
-			$has_social   = false;
-			if ( is_array( $social_lines ) ) {
-				foreach ( $social_lines as $sline ) {
-					if ( '' !== AWE_SEO_Settings::sanitize_http_url( $sline ) ) {
-						$has_social = true;
-						break;
-					}
-				}
-			}
-			$schema_pts = ( $has_identity ? 5 : 0 ) + ( $has_social ? 5 : 0 );
-			$checks[]   = [
-				'label'  => __( 'JSON-LD Schema Identity & sameAs', 'awe-seo' ),
-				'status' => 10 === $schema_pts ? 'pass' : ( $schema_pts > 0 ? 'warn' : 'fail' ),
-				'points' => $schema_pts,
-				'max'    => 10,
-				'detail' => 10 === $schema_pts ? __( 'Name, HTTPS logo, and social links active.', 'awe-seo' ) : __( 'Add Social Profiles (or Logo/Name) in Schema & Social.', 'awe-seo' ),
-			];
-
-			// 7. Posts & CPTs SEO Coverage (15 pts) + 8. Unique SEO Titles (10 pts).
 			$post_types = AWE_SEO::get_indexable_post_types();
 			$post_ids   = empty( $post_types ) ? [] : get_posts(
 				[
@@ -655,46 +576,49 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 				]
 			);
 
-			$total_posts    = count( $post_ids );
-			$covered_posts  = 0;
-			$title_counts   = [];
+			$total_posts   = count( $post_ids );
+			$optimal_posts = 0;
+			$partial_posts = 0;
+			$titled_posts  = 0;
+			$title_counts  = [];
+
 			foreach ( $post_ids as $pid ) {
 				$t = trim( (string) get_post_meta( $pid, '_awe_seo_title', true ) );
 				$d = trim( (string) get_post_meta( $pid, '_awe_seo_description', true ) );
-				if ( '' !== $t && '' !== $d ) {
-					$covered_posts++;
-				}
+
 				if ( '' !== $t ) {
-					$norm = strtolower( $t );
+					$titled_posts++;
+					$norm                  = function_exists( 'mb_strtolower' ) ? mb_strtolower( $t, 'UTF-8' ) : strtolower( $t );
 					$title_counts[ $norm ] = isset( $title_counts[ $norm ] ) ? ( $title_counts[ $norm ] + 1 ) : 1;
 				}
-			}
 
-			$cov_pts = $total_posts > 0 ? (int) round( ( $covered_posts / $total_posts ) * 15 ) : 15;
-			$checks[] = [
-				'label'  => __( 'Posts & CPTs Custom SEO Coverage', 'awe-seo' ),
-				'status' => $cov_pts >= 14 ? 'pass' : ( $cov_pts >= 8 ? 'warn' : 'fail' ),
-				'points' => $cov_pts,
-				'max'    => 15,
-				'detail' => sprintf( __( '%1$d / %2$d indexable pages have title + description.', 'awe-seo' ), $covered_posts, $total_posts ),
-			];
-
-			$dupes = 0;
-			foreach ( $title_counts as $cnt ) {
-				if ( $cnt > 1 ) {
-					$dupes += ( $cnt - 1 );
+				if ( '' !== $t && '' !== $d ) {
+					$tl = self::str_len( $t );
+					$dl = self::str_len( $d );
+					if ( $tl >= 30 && $tl <= 65 && $dl >= 110 && $dl <= 165 ) {
+						$optimal_posts++;
+					} else {
+						$partial_posts++;
+					}
 				}
 			}
-			$uniq_pts = max( 0, 10 - ( $dupes * 5 ) );
+
+			// 1. Posts & CPTs Custom SEO Coverage + Length Quality (25 pts).
+			$cov_pts = $total_posts > 0
+				? (int) round( ( ( $optimal_posts + ( 0.5 * $partial_posts ) ) / $total_posts ) * 25 )
+				: 25;
+			$cov_detail = 0 === $partial_posts
+				? sprintf( __( '%1$d / %2$d indexable pages have optimal custom SEO (30-65 title, 110-165 desc).', 'awe-seo' ), $optimal_posts, $total_posts )
+				: sprintf( __( '%1$d / %2$d pages optimal; %3$d outside target SERP length.', 'awe-seo' ), $optimal_posts, $total_posts, $partial_posts );
 			$checks[] = [
-				'label'  => __( 'Unique SEO Titles (No Duplicates)', 'awe-seo' ),
-				'status' => 0 === $dupes ? 'pass' : 'fail',
-				'points' => $uniq_pts,
-				'max'    => 10,
-				'detail' => 0 === $dupes ? __( 'Zero duplicate SEO titles detected.', 'awe-seo' ) : sprintf( __( '%d duplicate SEO title(s) detected.', 'awe-seo' ), $dupes ),
+				'label'  => __( 'Posts & CPTs Custom SEO Coverage', 'awe-seo' ),
+				'status' => $cov_pts >= 23 ? 'pass' : ( $cov_pts >= 12 ? 'warn' : 'fail' ),
+				'points' => $cov_pts,
+				'max'    => 25,
+				'detail' => $cov_detail,
 			];
 
-			// 9. Image Alt Text Coverage (10 pts).
+			// 2. Media Library Descriptive Alt Text Coverage (15 pts).
 			$img_ids = get_posts(
 				[
 					'post_type'      => 'attachment',
@@ -709,27 +633,158 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 			$total_imgs = count( $img_ids );
 			$alt_imgs   = 0;
 			foreach ( $img_ids as $iid ) {
-				if ( '' !== trim( (string) get_post_meta( $iid, '_wp_attachment_image_alt', true ) ) ) {
+				$alt = trim( (string) get_post_meta( $iid, '_wp_attachment_image_alt', true ) );
+				if ( self::str_len( $alt ) >= 4 && 1 !== preg_match( '/^(?:img|image|dsc|photo|page|foto|screenshot)[-_ ]*\d+$/i', $alt ) ) {
 					$alt_imgs++;
 				}
 			}
-			$alt_pts = $total_imgs > 0 ? (int) round( ( $alt_imgs / $total_imgs ) * 10 ) : 10;
+			$alt_pts  = $total_imgs > 0 ? (int) round( ( $alt_imgs / $total_imgs ) * 15 ) : 15;
 			$checks[] = [
 				'label'  => __( 'Media Library Alt Text Coverage', 'awe-seo' ),
-				'status' => $alt_pts >= 9 ? 'pass' : ( $alt_pts >= 5 ? 'warn' : 'fail' ),
+				'status' => $alt_pts >= 14 ? 'pass' : ( $alt_pts >= 8 ? 'warn' : 'fail' ),
 				'points' => $alt_pts,
-				'max'    => 10,
-				'detail' => sprintf( __( '%1$d / %2$d images have alt attributes.', 'awe-seo' ), $alt_imgs, $total_imgs ),
+				'max'    => 15,
+				'detail' => sprintf( __( '%1$d / %2$d images have descriptive alt text.', 'awe-seo' ), $alt_imgs, $total_imgs ),
 			];
 
-			// 10. Sitemap & Hygiene Settings (5 pts).
+			// 3. Unique SEO Titles — zero freebies when pages lack custom titles (10 pts).
+			$dupes = 0;
+			foreach ( $title_counts as $cnt ) {
+				if ( $cnt > 1 ) {
+					$dupes += ( $cnt - 1 );
+				}
+			}
+			if ( $total_posts > 0 && 0 === $titled_posts ) {
+				$uniq_pts    = 0;
+				$uniq_detail = __( 'No custom SEO titles configured yet.', 'awe-seo' );
+			} else {
+				$base_uniq   = $total_posts > 0 ? (int) round( ( $titled_posts / $total_posts ) * 10 ) : 10;
+				$uniq_pts    = max( 0, $base_uniq - ( $dupes * 5 ) );
+				$uniq_detail = 0 === $dupes
+					? sprintf( __( '%1$d / %2$d pages have unique custom SEO titles.', 'awe-seo' ), $titled_posts, $total_posts )
+					: sprintf( __( '%d duplicate SEO title(s) detected.', 'awe-seo' ), $dupes );
+			}
+			$checks[] = [
+				'label'  => __( 'Unique SEO Titles (No Duplicates)', 'awe-seo' ),
+				'status' => 10 === $uniq_pts ? 'pass' : ( $uniq_pts >= 5 ? 'warn' : 'fail' ),
+				'points' => $uniq_pts,
+				'max'    => 10,
+				'detail' => $uniq_detail,
+			];
+
+			// 4. Homepage Meta Title & Description Length Quality (10 pts).
+			$front_id    = ( 'page' === get_option( 'show_on_front' ) ) ? absint( get_option( 'page_on_front' ) ) : 0;
+			$front_title = $front_id ? trim( (string) get_post_meta( $front_id, '_awe_seo_title', true ) ) : '';
+			$front_desc  = $front_id ? trim( (string) get_post_meta( $front_id, '_awe_seo_description', true ) ) : '';
+			$eff_htitle  = '' !== trim( (string) $settings['home_title'] ) ? trim( (string) $settings['home_title'] ) : $front_title;
+			$eff_hdesc   = '' !== trim( (string) $settings['home_description'] ) ? trim( (string) $settings['home_description'] ) : $front_desc;
+
+			$ht_len   = self::str_len( $eff_htitle );
+			$hd_len   = self::str_len( $eff_hdesc );
+			$ht_pts   = ( '' === $eff_htitle ) ? 0 : ( ( $ht_len >= 30 && $ht_len <= 65 ) ? 5 : 2 );
+			$hd_pts   = ( '' === $eff_hdesc ) ? 0 : ( ( $hd_len >= 110 && $hd_len <= 165 ) ? 5 : 2 );
+			$home_pts = $ht_pts + $hd_pts;
+			$checks[] = [
+				'label'  => __( 'Homepage SEO Title & Description', 'awe-seo' ),
+				'status' => 10 === $home_pts ? 'pass' : ( $home_pts >= 5 ? 'warn' : 'fail' ),
+				'points' => $home_pts,
+				'max'    => 10,
+				'detail' => 10 === $home_pts
+					? sprintf( __( 'Optimal lengths configured (%1$d title, %2$d desc chars).', 'awe-seo' ), $ht_len, $hd_len )
+					: __( 'Configure Homepage Title (30-65) & Description (110-165).', 'awe-seo' ),
+			];
+
+			// 5. HTTPS Default Social Image (OG) — 10 explicit HTTPS, 5 Site Logo/Favicon fallback, 0 none.
+			$fallback_logo = AWE_SEO::get_site_fallback_image_url();
+			$explicit_og   = AWE_SEO::normalize_scheme( trim( (string) $settings['default_og_image'] ) );
+			if ( 0 === strpos( $explicit_og, 'https://' ) ) {
+				$og_pts    = 10;
+				$og_status = 'pass';
+				$og_detail = __( 'Dedicated HTTPS og:image configured.', 'awe-seo' );
+			} elseif ( 0 === strpos( $fallback_logo, 'https://' ) ) {
+				$og_pts    = 5;
+				$og_status = 'warn';
+				$og_detail = __( 'Using Site Logo/Favicon fallback — set a 1200x630 HTTPS OG image for 10/10.', 'awe-seo' );
+			} else {
+				$og_pts    = 0;
+				$og_status = 'fail';
+				$og_detail = __( 'Set an https:// Default OG Image in General & Meta.', 'awe-seo' );
+			}
+			$checks[] = [
+				'label'  => __( 'HTTPS Default Social Image (OG)', 'awe-seo' ),
+				'status' => $og_status,
+				'points' => $og_pts,
+				'max'    => 10,
+				'detail' => $og_detail,
+			];
+
+			// 6. JSON-LD Schema Identity & Social Profiles (10 pts).
+			$explicit_logo   = AWE_SEO::normalize_scheme( trim( (string) $settings['schema_logo'] ) );
+			$has_explicit_id = '' !== trim( (string) $settings['schema_name'] ) && 0 === strpos( $explicit_logo, 'https://' );
+			$has_fallback_id = 0 === strpos( $fallback_logo, 'https://' );
+			$id_pts          = $has_explicit_id ? 5 : ( $has_fallback_id ? 3 : 0 );
+
+			$social_lines = preg_split( '/\r\n|\r|\n/', trim( (string) $settings['social_profiles'] ) );
+			$has_social   = false;
+			if ( is_array( $social_lines ) ) {
+				foreach ( $social_lines as $sline ) {
+					if ( '' !== AWE_SEO_Settings::sanitize_http_url( $sline ) ) {
+						$has_social = true;
+						break;
+					}
+				}
+			}
+			$soc_pts    = $has_social ? 5 : 0;
+			$schema_pts = $id_pts + $soc_pts;
+			$checks[]   = [
+				'label'  => __( 'JSON-LD Schema Identity & sameAs', 'awe-seo' ),
+				'status' => 10 === $schema_pts ? 'pass' : ( $schema_pts >= 5 ? 'warn' : 'fail' ),
+				'points' => $schema_pts,
+				'max'    => 10,
+				'detail' => 10 === $schema_pts
+					? __( 'Schema Name, HTTPS Logo, and sameAs links active.', 'awe-seo' )
+					: __( 'Configure Schema Name, HTTPS Logo & Social URLs in Schema & Social.', 'awe-seo' ),
+			];
+
+			// 7. HTTPS Enabled (5 pts).
+			$is_https = is_ssl() || 0 === strpos( (string) home_url( '/' ), 'https://' );
+			$checks[] = [
+				'label'  => __( 'HTTPS Enabled', 'awe-seo' ),
+				'status' => $is_https ? 'pass' : 'fail',
+				'points' => $is_https ? 5 : 0,
+				'max'    => 5,
+				'detail' => $is_https ? __( 'Site serves over HTTPS.', 'awe-seo' ) : __( 'Switch WordPress & Site URLs to https://.', 'awe-seo' ),
+			];
+
+			// 8. Search Engine Visibility (5 pts).
+			$blog_public = '1' === (string) get_option( 'blog_public', '1' );
+			$checks[]    = [
+				'label'  => __( 'Search Engine Visibility', 'awe-seo' ),
+				'status' => $blog_public ? 'pass' : 'fail',
+				'points' => $blog_public ? 5 : 0,
+				'max'    => 5,
+				'detail' => $blog_public ? __( 'Indexing allowed (blog_public = 1).', 'awe-seo' ) : __( 'Uncheck "Discourage search engines" in Reading Settings.', 'awe-seo' ),
+			];
+
+			// 9. Conflict-Free SEO Head Output (5 pts).
+			$conflict    = AWE_SEO::detect_conflicting_seo_plugin();
+			$no_conflict = ( false === $conflict );
+			$checks[]    = [
+				'label'  => __( 'Conflict-Free SEO Head Output', 'awe-seo' ),
+				'status' => $no_conflict ? 'pass' : 'fail',
+				'points' => $no_conflict ? 5 : 0,
+				'max'    => 5,
+				'detail' => $no_conflict ? __( 'No competing SEO plugins active.', 'awe-seo' ) : sprintf( __( 'Paused due to %s.', 'awe-seo' ), $conflict ),
+			];
+
+			// 10. XML Sitemap & Archive Hygiene (5 pts).
 			$hygiene_on = 0;
 			foreach ( [ 'noindex_search', 'redirect_attachments', 'auto_image_alt' ] as $hk ) {
 				if ( '1' === (string) $settings[ $hk ] ) {
 					$hygiene_on++;
 				}
 			}
-			$hyg_pts = ( 3 === $hygiene_on ) ? 5 : ( 2 === $hygiene_on ? 3 : ( 1 === $hygiene_on ? 1 : 0 ) );
+			$hyg_pts  = ( 3 === $hygiene_on ) ? 5 : ( 2 === $hygiene_on ? 3 : ( 1 === $hygiene_on ? 1 : 0 ) );
 			$checks[] = [
 				'label'  => __( 'XML Sitemap & Archive Hygiene', 'awe-seo' ),
 				'status' => 5 === $hyg_pts ? 'pass' : ( $hyg_pts >= 3 ? 'warn' : 'fail' ),
