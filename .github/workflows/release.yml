@@ -1,0 +1,32 @@
+name: Release Plugin ZIP
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package-and-release:
+    name: Build WordPress Plugin ZIP
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Package awe-seo.zip
+        run: |
+          mkdir -p /tmp/pkg/awe-seo
+          cp -r awe-seo.php uninstall.php readme.txt LICENSE CHANGELOG.md assets includes /tmp/pkg/awe-seo/
+          cd /tmp/pkg
+          zip -r "${{ github.workspace }}/awe-seo.zip" awe-seo/
+          ls -lh "${{ github.workspace }}/awe-seo.zip"
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: awe-seo.zip
+          generate_release_notes: true

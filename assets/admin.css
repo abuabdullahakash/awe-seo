@@ -1,0 +1,148 @@
+.awe-seo-wrap h1 {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.awe-seo-badge {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 4px;
+	background: #0f766e;
+	color: #fff;
+	font-size: 12px;
+	font-weight: 600;
+	vertical-align: middle;
+}
+
+.awe-seo-panel {
+	display: none;
+	margin-top: 16px;
+}
+
+.awe-seo-panel.is-active {
+	display: block;
+}
+
+.awe-seo-submit-row.is-hidden {
+	display: none;
+}
+
+.awe-sep-group {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.awe-sep-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 6px 12px;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	background: #fff;
+	cursor: pointer;
+	font-weight: 600;
+}
+
+.awe-sep-pill input {
+	margin: 0;
+}
+
+.awe-media-row {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+
+.awe-char-count {
+	float: right;
+	font-weight: 600;
+	font-size: 12px;
+	color: #047857;
+}
+
+.awe-char-count.is-warn {
+	color: #b45309;
+}
+
+.awe-char-count.is-over {
+	color: #b91c1c;
+}
+
+.awe-seo-metabox .awe-serp-card {
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	padding: 14px 16px;
+	margin-bottom: 16px;
+	max-width: 640px;
+}
+
+.awe-serp-label {
+	font-size: 11px;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: #646970;
+	margin-bottom: 6px;
+}
+
+.awe-serp-url {
+	font-size: 12px;
+	color: #202124;
+	margin-bottom: 2px;
+	word-break: break-all;
+}
+
+.awe-serp-title {
+	font-size: 18px;
+	line-height: 1.3;
+	color: #1a0dab;
+	font-weight: 500;
+	margin-bottom: 4px;
+}
+
+.awe-serp-desc {
+	font-size: 13px;
+	line-height: 1.45;
+	color: #4d5156;
+}
+
+.awe-seo-metabox .awe-field {
+	margin-bottom: 14px;
+}
+
+.awe-seo-metabox .awe-field > label {
+	display: block;
+	margin-bottom: 5px;
+}
+
+.awe-field-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 16px;
+}
+
+.awe-robots-row {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding-top: 4px;
+}
+
+.awe-redirects-table {
+	margin: 12px 0;
+}
+
+.awe-redirect-actions {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+}
+
+@media (max-width: 782px) {
+	.awe-field-grid {
+		grid-template-columns: 1fr;
+	}
+}

@@ -1,0 +1,26 @@
+<?php
+/**
+ * Uninstall handler for AWE SEO.
+ *
+ * @package AWE_SEO
+ */
+
+if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+	exit;
+}
+
+delete_option( 'awe_seo_settings' );
+delete_option( 'awe_seo_redirects' );
+
+$meta_keys = [
+	'_awe_seo_title',
+	'_awe_seo_description',
+	'_awe_seo_canonical',
+	'_awe_seo_og_image',
+	'_awe_seo_noindex',
+	'_awe_seo_nofollow',
+];
+
+foreach ( $meta_keys as $meta_key ) {
+	delete_post_meta_by_key( $meta_key );
+}
