@@ -32,6 +32,63 @@ Most WordPress SEO plugins bundle heavy React dashboards, cron jobs, upsell bann
 
 ---
 
+## AI Agent Skill (`awe-seo-strategist`)
+
+AWE SEO ships with an official, open-standard AI Agent Skill (`SKILL.md`) located in [`agent-skill/awe-seo-strategist/`](agent-skill/awe-seo-strategist/) for **Claude Code, Cursor, Codex, Antigravity, and Agensi**. It supports **two workflows** out of the box:
+
+1. **Mode 1 — WordPress + AWE SEO Plugin (1-Click Bulk Auto-SEO):** Turn your WordPress site scan into validated, non-duplicate SEO metadata and apply everything in 1 click.
+2. **Mode 2 — Any Website URL (Plugin-Free Audit):** Pass any live URL directly to your AI agent for an 8-point technical SEO audit and ready-to-use metadata fixes.
+
+### Visual Workflow
+
+```mermaid
+flowchart TD
+    Start["Install awe-seo-strategist Skill in Your AI Agent"] --> Choice{"Choose Workflow Mode"}
+
+    Choice -->|"Mode 1: WordPress + AWE SEO"| WP1["1. WP Admin: Settings -> AWE SEO -> AI Auto-SEO"]
+    WP1 --> WP2["2. Click Scan Site & Generate AI Prompt"]
+    WP2 --> WP3["3. Copy Audit Prompt + Site JSON"]
+    WP3 --> WP4["4. Mention /awe-seo-strategist in Agent & Paste Prompt"]
+    WP4 --> WP5["5. Agent Analyzes Pages, CPTs, Images (+ Optional Live SERP Data)"]
+    WP5 --> WP6["6. Agent Returns Strict Bulk Apply JSON"]
+    WP6 --> WP7["7. Paste JSON in WP Admin -> Preview Changes -> Apply All"]
+    WP7 --> Done1["Full WordPress Site SEO Updated in 1 Click"]
+
+    Choice -->|"Mode 2: Any Website URL"| URL1["1. Mention /awe-seo-strategist + Target Website URL"]
+    URL1 --> URL2["2. Agent Audits Meta, H1, Schema, OG, Crawlability & Sitemap"]
+    URL2 --> Done2["Prioritized Technical Audit Report + Copy-Paste Meta Tags"]
+```
+
+### How to Use Step-by-Step
+
+#### 1. Add the Skill to Your AI Agent
+- **Claude Code / Cursor / Codex / Antigravity:** Copy the [`agent-skill/awe-seo-strategist/`](agent-skill/awe-seo-strategist/) folder into your agent's skills directory (for example `.claude/skills/awe-seo-strategist/` or global skills folder).
+- **Agensi Marketplace:** Install `awe-seo-strategist` directly in your agent environment to combine it with optional live keyword/SERP tools (such as DataForSEO or Google Search).
+
+#### 2. Run Mode 1 — WordPress 1-Click Auto-SEO (Recommended)
+
+| Step | Where | Action |
+|---|---|---|
+| **1** | **WordPress Admin** | Install & activate **AWE SEO**, then open **Settings → AWE SEO → AI Auto-SEO**. |
+| **2** | **WordPress Admin** | Choose **Missing / Empty SEO Only** (or **All Published**) and click **Scan Site & Generate AI Prompt**. |
+| **3** | **WordPress Admin** | Click **Copy Prompt** to copy the compact Audit JSON containing your site info, posts/CPTs, and images. |
+| **4** | **Your AI Agent** | Invoke `/awe-seo-strategist` (or mention the **AWE SEO Strategist** skill) and paste the copied prompt. |
+| **5** | **Your AI Agent** | The agent generates non-duplicate `50–60` char titles, `130–155` char descriptions, verified Schema `sameAs`, and `5–14` word image `alt` texts in strict JSON format. |
+| **6** | **WordPress Admin** | Paste the returned JSON into **Step 2**, click **Preview Changes**, verify the diff, and click **Apply All Changes**. |
+
+> **Why Mode 1 works even on strict/free hosts:** Because AWE SEO exports your Site Audit JSON directly from WordPress, anti-bot or Cloudflare challenges never block the agent from reading your pages, CPTs, or JetEngine content.
+
+#### 3. Run Mode 2 — Audit Any Live Website URL (No Plugin Needed)
+Simply invoke the skill in your AI agent with any public URL:
+
+```text
+Use awe-seo-strategist to run a full technical SEO audit on https://example.com
+```
+
+The agent inspects live meta tags, `<h1>` structure, canonical/robots rules, Open Graph & Twitter Cards, JSON-LD Schema, uncrawlable links (`#`, empty `href`), image `alt` coverage, and XML sitemap hygiene — then outputs a prioritized fix checklist plus ready-to-use metadata.
+
+---
+
 ## Architecture
 
 ```text
@@ -49,9 +106,14 @@ awe-seo/
 │   ├── class-schema.php             # Schema.org JSON-LD @graph builder
 │   ├── class-sitemap.php            # Core wp-sitemap.xml noindex/user exclusion filters
 │   └── class-redirects.php          # Safe 301/302 redirect engine & attachment redirects
-└── assets/
-    ├── admin.css                    # Editor & Settings page styles only (admin-only)
-    └── admin.js                     # Live SERP counter, WP Media picker & redirect table UI
+├── assets/
+│   ├── admin.css                    # Editor & Settings page styles only (admin-only)
+│   └── admin.js                     # Live SERP counter, WP Media picker & redirect table UI
+└── agent-skill/
+    └── awe-seo-strategist/          # Official AI Agent Skill (Claude Code, Cursor, Codex, Agensi)
+        ├── SKILL.md                 # Dual-mode SEO workflow (WordPress Bulk JSON + Live URL Audit)
+        └── references/
+            └── awe-seo-json-schema.md # Exact AWE SEO input/output JSON contract & parser caps
 ```
 
 ---
