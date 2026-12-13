@@ -45,9 +45,9 @@ Inspect the user's message and select the matching workflow:
 
 ### Step 4: Validate with `scripts/validate_awe_seo_json.py`
 Before returning the payload:
-- When Python and terminal execution are available in the workspace, validate the generated JSON with [scripts/validate_awe_seo_json.py](scripts/validate_awe_seo_json.py):
+- When Python and terminal execution are available in the workspace, run [scripts/validate_awe_seo_json.py](scripts/validate_awe_seo_json.py) resolved relative to this `SKILL.md` directory (`<skill-dir>`). `--audit` accepts either pure Audit JSON or the full copied WordPress prompt text:
   ```bash
-  python scripts/validate_awe_seo_json.py output.json --audit audit.json --strict
+  python "<skill-dir>/scripts/validate_awe_seo_json.py" output.json --audit audit.txt --strict
   ```
 - Fix every reported error (and character/word-count warning) until validation passes cleanly.
 - If no shell tool is available, manually verify: valid JSON (`<= 512 KB`, `<= 300` items/array), exact integer IDs, zero duplicate `seo_title` strings, `50–60` char titles, `130–155` char descriptions, and `5–14` word descriptive alt text.

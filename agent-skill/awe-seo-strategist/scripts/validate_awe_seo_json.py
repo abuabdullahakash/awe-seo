@@ -15,9 +15,12 @@ MAX_ALT_HARD = 180
 
 BAD_ALT_PREFIX_RE = re.compile(r"^\s*(?:image|picture|photo)\s+of\b", re.IGNORECASE)
 RAW_FILENAME_RE = re.compile(
-    r"^(?:img|dsc|pxl|screenshot|cropped)[_-]?[\w-]*$|\.(?:jpe?g|png|webp|gif|svg|avif)$",
+    r"^(?:img|dsc|pxl|screenshot|cropped)[_-]?[\w-]*$"
+    r"|\b(?:img|dsc|pxl|screenshot|cropped)[_-]+\d[\w-]*\b"
+    r"|\b[\w-]+\.(?:jpe?g|png|webp|gif|svg|avif)\b",
     re.IGNORECASE,
 )
+AUDIT_MARKER_RE = re.compile(r"SITE\s+AUDIT\s+JSON\s*:\s*", re.IGNORECASE)
 
 
 def is_positive_int(value):
@@ -31,7 +34,7 @@ def is_valid_http_url(url):
     return parsed.scheme in ("http", "https") and bool(parsed.netloc)
 
 
-def load_json_input(path):
+def load_json_input(path, allow_prompt_wrapper=False):
     if path == "-":
         raw_text = sys.stdin.read()
         raw_bytes = raw_text.encode("utf-8")
@@ -42,9 +45,21 @@ def load_json_input(path):
 
     byte_len = len(raw_bytes)
     stripped = raw_text.strip()
+
+    if allow_prompt_wrapper and not stripped.startswith("{"):
+        marker = AUDIT_MARKER_RE.search(stripped)
+        if marker:
+            stripped = stripped[marker.end():].strip()
+
     if stripped.startswith("```"):
         stripped = re.sub(r"^\s*```(?:json)?\s*", "", stripped, flags=re.IGNORECASE)
         stripped = re.sub(r"\s*```\s*$", "", stripped).strip()
+
+    if allow_prompt_wrapper and not stripped.startswith("{"):
+        first_brace = stripped.find("{")
+        last_brace = stripped.rfind("}")
+        if first_brace != -1 and last_brace > first_brace:
+            stripped = stripped[first_brace : last_brace + 1]
 
     return json.loads(stripped), byte_len
 
@@ -293,7 +308,7 @@ def main():
     audit = None
     if args.audit:
         try:
-            audit, _ = load_json_input(args.audit)
+            audit, _ = load_json_input(args.audit, allow_prompt_wrapper=True)
         except Exception as exc:
             if args.json:
                 print(json.dumps({"valid": False, "errors": [f"Failed to load audit JSON: {exc}"], "warnings": []}))
