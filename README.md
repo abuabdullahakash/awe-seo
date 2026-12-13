@@ -77,6 +77,8 @@ flowchart TD
 | **6** | **WordPress Admin** | Paste the returned JSON into **Step 2**, click **Preview Changes**, verify the diff, and click **Apply All Changes**. |
 
 > **Why Mode 1 works even on strict/free hosts:** Because AWE SEO exports your Site Audit JSON directly from WordPress, anti-bot or Cloudflare challenges never block the agent from reading your pages, CPTs, or JetEngine content.
+>
+> **Built-in Quality Guard:** The skill ships with a zero-dependency validator (`scripts/validate_awe_seo_json.py`) that verifies JSON byte limits, exact ID matching, zero duplicate titles, `50–60` / `130–155` char bounds, and descriptive `alt` text before output, plus dedicated SERP/Keyword and WordPress/Elementor SEO playbooks.
 
 #### 3. Run Mode 2 — Audit Any Live Website URL (No Plugin Needed)
 Simply invoke the skill in your AI agent with any public URL:
@@ -112,8 +114,12 @@ awe-seo/
 └── agent-skill/
     └── awe-seo-strategist/          # Official AI Agent Skill (Claude Code, Cursor, Codex, Agensi)
         ├── SKILL.md                 # Dual-mode SEO workflow (WordPress Bulk JSON + Live URL Audit)
+        ├── scripts/
+        │   └── validate_awe_seo_json.py   # Zero-dependency JSON schema & SEO bounds validator
         └── references/
-            └── awe-seo-json-schema.md # Exact AWE SEO input/output JSON contract & parser caps
+            ├── awe-seo-json-schema.md     # Exact AWE SEO input/output JSON contract & parser caps
+            ├── serp-keyword-playbook.md   # Optional DataForSEO/SERP cost-gated research workflow
+            └── wordpress-seo-checklist.md # Real-world H1, link crawlability, aria-label & sitemap fixes
 ```
 
 ---
