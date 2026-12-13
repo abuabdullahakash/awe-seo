@@ -4,3 +4,8 @@
 *.js text eol=lf
 *.md text eol=lf
 *.txt text eol=lf
+*.py text eol=lf
+
+/.github export-ignore
+/.gitattributes export-ignore
+/agent-skill export-ignore

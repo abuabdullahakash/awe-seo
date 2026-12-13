@@ -14,6 +14,19 @@ Zero-bloat technical SEO engine for WordPress — custom meta titles & descripti
 
 ---
 
+## Installation & Packages (100% Separate — Zero Bloat)
+
+This repository maintains **two lightweight, independent packages** so WordPress sites never carry extra files:
+
+| Package | Who Needs It | Size | How to Install |
+|---|---|---|---|
+| **1. AWE SEO WordPress Plugin** ([`awe-seo.zip`](https://github.com/abuabdullahakash/awe-seo/releases/latest/download/awe-seo.zip)) | Every WordPress site owner | `~52 KB` (`0 KB` frontend CSS/JS) | Download [`awe-seo.zip`](https://github.com/abuabdullahakash/awe-seo/releases/latest/download/awe-seo.zip) → **WordPress Admin → Plugins → Add New → Upload Plugin → Install Now → Activate**, then configure under **Settings → AWE SEO**. |
+| **2. AWE SEO Strategist Skill** ([`agent-skill/awe-seo-strategist/`](agent-skill/awe-seo-strategist/)) | Optional — users of Claude Code, Cursor, Codex, Antigravity, or Agensi | `~12 KB` (runs in your AI agent only) | Copy `agent-skill/awe-seo-strategist/` into your local AI agent skills folder (or install from Agensi). Never loaded on your WordPress server. |
+
+> **Clean Release Guarantee:** Both our automated GitHub Release builder and `.gitattributes` (`export-ignore`) exclude `/agent-skill` and `/.github` from WordPress plugin archives, keeping `awe-seo.zip` strictly pure PHP/admin assets.
+
+---
+
 ## Why AWE SEO Exists
 
 Most WordPress SEO plugins bundle heavy React dashboards, cron jobs, upsell banners, custom database tables, and arbitrary "traffic-light" keyword scores that slow down wp-admin without improving rankings. **AWE SEO** focuses strictly on the technical signals that actually move indexing, CTR, and rich snippet eligibility:
@@ -126,5 +139,5 @@ awe-seo/
 
 ## Author & License
 
-- **Author:** Abu Abdullah Akash ([GitHub](https://github.com/abuabdullahakash) · [LinkedIn](https://www.linkedin.com/in/akash-wpexpert))
+- **Author:** Abu Abdullah Akash ([Portfolio](https://akashwpdev.rf.gd/) · [GitHub](https://github.com/abuabdullahakash) · [LinkedIn](https://www.linkedin.com/in/akash-wpexpert))
 - **License:** [GPLv2 or later](LICENSE)
