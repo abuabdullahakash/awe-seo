@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AWE SEO
  * Description:       Zero-bloat technical SEO engine for WordPress (0 KB frontend CSS/JS) with Live DOM & DB SEO Score, 1-Click Yoast/Rank Math/AIOSEO Importer, Zero-API-Key AI Auto-SEO, CPT Sitemap & virtual robots.txt control, Auto Image Alt, JSON-LD Schema, and 301 Redirects.
- * Version:           1.4.0
+ * Version:           1.4.1
  * Requires at least: 5.8
  * Tested up to:      7.2
  * Requires PHP:      7.4
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AWE_SEO_VERSION', '1.4.0' );
+define( 'AWE_SEO_VERSION', '1.4.1' );
 define( 'AWE_SEO_FILE', __FILE__ );
 define( 'AWE_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AWE_SEO_URL', plugin_dir_url( __FILE__ ) );

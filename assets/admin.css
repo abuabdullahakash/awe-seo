@@ -9,8 +9,9 @@
 	--awe-accent: #0f766e;
 	--awe-primary: #2563eb;
 	--awe-radius: 12px;
-	max-width: 1460px;
-	margin-top: 16px;
+	max-width: none;
+	width: auto;
+	margin: 16px 20px 24px 0;
 }
 
 .awe-seo-header {
@@ -150,8 +151,24 @@
 .awe-seo-wrap textarea,
 .awe-seo-wrap select {
 	border-color: #cbd5e1;
-	border-radius: 6px;
+	border-radius: 8px;
 	transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.awe-seo-wrap .large-text {
+	width: 100%;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+.awe-seo-wrap .button {
+	border-radius: 8px;
+	transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.awe-seo-wrap .button:focus-visible {
+	outline: 2px solid var(--awe-primary);
+	outline-offset: 2px;
 }
 
 .awe-seo-wrap input[type="text"]:focus,
@@ -178,7 +195,8 @@
 }
 
 .awe-sep-pill,
-.awe-cpt-pill {
+.awe-cpt-pill,
+.awe-radio-pill {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -188,18 +206,21 @@
 	background: var(--awe-surface);
 	cursor: pointer;
 	font-weight: 600;
+	font-size: 13px;
 	color: var(--awe-text);
 	transition: all 0.2s ease;
 }
 
 .awe-sep-pill:hover,
-.awe-cpt-pill:hover {
+.awe-cpt-pill:hover,
+.awe-radio-pill:hover {
 	border-color: var(--awe-primary);
 	background: #eff6ff;
 }
 
 .awe-sep-pill input,
-.awe-cpt-pill input {
+.awe-cpt-pill input,
+.awe-radio-pill input {
 	margin: 0;
 }
 
@@ -389,15 +410,21 @@
 
 .awe-ai-grid {
 	display: grid;
-	grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 20px;
 	align-items: start;
+	width: 100%;
 }
 
+.awe-ai-left,
 .awe-ai-right {
 	display: flex;
 	flex-direction: column;
-	gap: 16px;
+	gap: 20px;
+	min-width: 0;
+}
+
+.awe-ai-right {
 	position: sticky;
 	top: 44px;
 }
@@ -457,7 +484,7 @@
 
 .awe-health-bar {
 	width: 100%;
-	height: 8px;
+	height: 10px;
 	border-radius: 999px;
 	background: #e2e8f0;
 	overflow: hidden;
@@ -529,8 +556,27 @@
 
 .awe-health-pts {
 	font-weight: 700;
+	font-size: 11px;
+	padding: 2px 7px;
+	border-radius: 999px;
+	background: rgba(15, 23, 42, 0.06);
 	color: #334155;
 	white-space: nowrap;
+}
+
+.awe-health-item.is-pass .awe-health-pts {
+	background: #d1fae5;
+	color: #065f46;
+}
+
+.awe-health-item.is-warn .awe-health-pts {
+	background: #fef3c7;
+	color: #92400e;
+}
+
+.awe-health-item.is-fail .awe-health-pts {
+	background: #fee2e2;
+	color: #991b1b;
 }
 
 .awe-health-detail {
@@ -627,6 +673,10 @@
 }
 
 @media (max-width: 782px) {
+	.awe-seo-wrap {
+		margin: 12px 10px 20px 0;
+	}
+
 	.awe-health-list,
 	.awe-field-grid,
 	.awe-import-grid {

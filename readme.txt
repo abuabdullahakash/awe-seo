@@ -3,7 +3,7 @@ Contributors: abuabdullahakash
 Tags: seo, meta tags, schema, open graph, redirects, sitemap
 Requires at least: 5.8
 Tested up to: 7.2
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -37,6 +37,11 @@ AWE SEO delivers clean technical SEO without heavy admin bloat, arbitrary keywor
 3. Customize individual posts, pages, or custom post types using the **AWE SEO** meta box.
 
 == Changelog ==
+
+= 1.4.1 =
+* Removed the `1460px` container cap so the AWE SEO admin workspace uses full screen width cleanly with zero right-side empty gap on wide displays.
+* Balanced the `AI Auto-SEO` 2-column grid by placing **Live Frontend DOM Audit** under **Zero-API-Key AI Auto-SEO** on the left and **Live Technical SEO Score** + **Live Changes Preview** on the right, eliminating dead space below the left card.
+* Polished radio pill selectors, color-coded score pills, full-width inputs, rounded buttons, and cleaner UI labels (removed legacy em-dashes).
 
 = 1.4.0 =
 * Added **Browser-Based Live Frontend DOM Audit** inside `AI Auto-SEO`: inspects live homepage `<h1>` count, uncrawlable links (`#`, empty, missing `href`, `javascript:`), accessible icon links, and `/wp-sitemap-users-1.xml` exposure with zero server loopback issues and 0 KB frontend load.

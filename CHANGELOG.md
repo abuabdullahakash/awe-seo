@@ -4,6 +4,13 @@ All notable changes to **AWE SEO** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2026-12-25
+
+### Improved
+- **Full-Width Admin Layout (`assets/admin.css`):** Removed the `1460px` container cap so settings and AI Auto-SEO expand cleanly across wide displays with zero dead right-side gutter.
+- **Balanced 2-Column AI Workspace (`includes/class-settings.php`, `assets/admin.css`):** Moved **Live Frontend DOM Audit** into the left column beneath **Zero-API-Key AI Auto-SEO**, balancing heights cleanly against **Live Technical SEO Score** + **Live Changes Preview** on the right.
+- **Micro-UX Polish (`includes/class-settings.php`, `assets/admin.css`):** Added pill radio toggles, color-coded status score pills, full-width inputs, accessible focus states, and cleaner punctuation.
+
 ## [1.4.0] - 2026-12-25
 
 ### Added

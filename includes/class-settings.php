@@ -577,40 +577,61 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 					$score_class = $score_val >= 90 ? 'is-excellent' : ( $score_val >= 70 ? 'is-good' : 'is-poor' );
 					?>
 					<div class="awe-ai-grid">
-						<div class="awe-ai-left awe-ai-card">
-							<h2><?php esc_html_e( 'Zero-API-Key AI Auto-SEO', 'awe-seo' ); ?></h2>
-							<p class="description">
-								<?php esc_html_e( 'Scan your real WordPress content (Pages, Posts, CPTs, JetEngine text & Images — internal templates excluded) into a structured prompt, optimize all titles, descriptions & alt text in any free AI assistant, preview live on the right, and apply all changes in 1 click.', 'awe-seo' ); ?>
-							</p>
+						<div class="awe-ai-left">
+							<div class="awe-ai-card">
+								<h2><?php esc_html_e( 'Zero-API-Key AI Auto-SEO', 'awe-seo' ); ?></h2>
+								<p class="description">
+									<?php esc_html_e( 'Scan your real WordPress content (Pages, Posts, CPTs, JetEngine text & Images; internal templates excluded) into a structured prompt, optimize all titles, descriptions & alt text in any free AI assistant, preview live on the right, and apply all changes in 1 click.', 'awe-seo' ); ?>
+								</p>
 
-							<div class="awe-ai-step">
-								<h3><?php esc_html_e( 'Step 1 — Scan Site & Copy AI Prompt', 'awe-seo' ); ?></h3>
-								<div class="awe-ai-scope-row">
-									<label><input type="radio" name="awe_ai_scope" value="missing" checked="checked" /> <?php esc_html_e( 'Missing / Empty SEO Only (Recommended)', 'awe-seo' ); ?></label>
-									<label><input type="radio" name="awe_ai_scope" value="all" /> <?php esc_html_e( 'All Published Posts, CPTs & Images', 'awe-seo' ); ?></label>
-									<button type="button" class="button button-primary" id="awe-ai-scan-btn"><?php esc_html_e( 'Scan Site & Generate AI Prompt', 'awe-seo' ); ?></button>
+								<div class="awe-ai-step">
+									<h3><?php esc_html_e( 'Step 1: Scan Site & Copy AI Prompt', 'awe-seo' ); ?></h3>
+									<div class="awe-ai-scope-row">
+										<label class="awe-radio-pill"><input type="radio" name="awe_ai_scope" value="missing" checked="checked" /> <span><?php esc_html_e( 'Missing / Empty SEO Only (Recommended)', 'awe-seo' ); ?></span></label>
+										<label class="awe-radio-pill"><input type="radio" name="awe_ai_scope" value="all" /> <span><?php esc_html_e( 'All Published Posts, CPTs & Images', 'awe-seo' ); ?></span></label>
+									</div>
+									<p class="awe-ai-btn-row">
+										<button type="button" class="button button-primary" id="awe-ai-scan-btn"><?php esc_html_e( 'Scan Site & Generate AI Prompt', 'awe-seo' ); ?></button>
+									</p>
+
+									<div id="awe-ai-stats" class="awe-ai-stats is-hidden"></div>
+
+									<div id="awe-ai-prompt-wrap" class="awe-ai-block is-hidden">
+										<textarea id="awe-ai-prompt-box" rows="8" class="large-text code" readonly="readonly"></textarea>
+										<p class="awe-ai-btn-row">
+											<button type="button" class="button button-secondary" id="awe-ai-copy-btn"><?php esc_html_e( 'Copy Prompt', 'awe-seo' ); ?></button>
+											<button type="button" class="button button-secondary" id="awe-ai-download-btn"><?php esc_html_e( 'Download Audit JSON', 'awe-seo' ); ?></button>
+											<span id="awe-ai-copy-msg" class="awe-ai-inline-msg"></span>
+										</p>
+									</div>
 								</div>
 
-								<div id="awe-ai-stats" class="awe-ai-stats is-hidden"></div>
-
-								<div id="awe-ai-prompt-wrap" class="awe-ai-block is-hidden">
-									<textarea id="awe-ai-prompt-box" rows="8" class="large-text code" readonly="readonly"></textarea>
+								<div class="awe-ai-step">
+									<h3><?php esc_html_e( 'Step 2: Paste AI JSON Output, Preview & Apply All', 'awe-seo' ); ?></h3>
+									<textarea id="awe-ai-json-input" rows="8" class="large-text code" placeholder='{"site_settings":{"home_title":"...","home_description":"...","schema_type":"person","schema_name":"...","social_profiles":["https://..."]},"posts":[{"id":123,"seo_title":"...","seo_description":"..."}],"images":[{"id":456,"alt_text":"..."}]}'></textarea>
 									<p class="awe-ai-btn-row">
-										<button type="button" class="button button-secondary" id="awe-ai-copy-btn"><?php esc_html_e( 'Copy Prompt', 'awe-seo' ); ?></button>
-										<button type="button" class="button button-secondary" id="awe-ai-download-btn"><?php esc_html_e( 'Download Audit JSON', 'awe-seo' ); ?></button>
-										<span id="awe-ai-copy-msg" class="awe-ai-inline-msg"></span>
+										<button type="button" class="button button-secondary" id="awe-ai-preview-btn"><?php esc_html_e( 'Preview Changes', 'awe-seo' ); ?></button>
+										<button type="button" class="button button-primary" id="awe-ai-apply-btn" disabled="disabled"><?php esc_html_e( 'Apply All Changes', 'awe-seo' ); ?></button>
 									</p>
+									<div id="awe-ai-status" class="awe-ai-status is-hidden"></div>
 								</div>
 							</div>
 
-							<div class="awe-ai-step">
-								<h3><?php esc_html_e( 'Step 2 — Paste AI JSON Output, Preview & Apply All', 'awe-seo' ); ?></h3>
-								<textarea id="awe-ai-json-input" rows="8" class="large-text code" placeholder='{"site_settings":{"home_title":"...","home_description":"...","schema_type":"person","schema_name":"...","social_profiles":["https://..."]},"posts":[{"id":123,"seo_title":"...","seo_description":"..."}],"images":[{"id":456,"alt_text":"..."}]}'></textarea>
-								<p class="awe-ai-btn-row">
-									<button type="button" class="button button-secondary" id="awe-ai-preview-btn"><?php esc_html_e( 'Preview Changes', 'awe-seo' ); ?></button>
-									<button type="button" class="button button-primary" id="awe-ai-apply-btn" disabled="disabled"><?php esc_html_e( 'Apply All Changes', 'awe-seo' ); ?></button>
-								</p>
-								<div id="awe-ai-status" class="awe-ai-status is-hidden"></div>
+							<div class="awe-ai-card awe-dom-card">
+								<div class="awe-health-head">
+									<div>
+										<h2><?php esc_html_e( 'Live Frontend DOM Audit', 'awe-seo' ); ?></h2>
+										<p class="description"><?php esc_html_e( 'Runs directly from your browser against the live homepage and /wp-sitemap-users-1.xml (works even on strict/free hosts).', 'awe-seo' ); ?></p>
+									</div>
+									<div class="awe-health-actions">
+										<span id="awe-dom-pill" class="awe-preview-count is-hidden"></span>
+										<button type="button" class="button button-secondary" id="awe-dom-check-btn"><?php esc_html_e( 'Run Live DOM Check', 'awe-seo' ); ?></button>
+									</div>
+								</div>
+								<div id="awe-dom-empty" class="awe-preview-empty">
+									<?php esc_html_e( 'Click "Run Live DOM Check" to verify your live H1 tag count, crawlable links, accessible icon links, and author sitemap exposure.', 'awe-seo' ); ?>
+								</div>
+								<ul id="awe-dom-list" class="awe-health-list is-hidden"></ul>
 							</div>
 						</div>
 
@@ -619,7 +640,7 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 								<div class="awe-health-head">
 									<div>
 										<h2><?php esc_html_e( 'Live Technical SEO Score', 'awe-seo' ); ?></h2>
-										<p class="description"><?php esc_html_e( 'Real database & configuration audit across 10 technical checks (0–100).', 'awe-seo' ); ?></p>
+										<p class="description"><?php esc_html_e( 'Real database & configuration audit across 10 technical checks (0-100).', 'awe-seo' ); ?></p>
 									</div>
 									<div class="awe-health-actions">
 										<span id="awe-health-score-pill" class="awe-health-score-pill <?php echo esc_attr( $score_class ); ?>">
@@ -647,23 +668,6 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 										</li>
 									<?php endforeach; ?>
 								</ul>
-							</div>
-
-							<div class="awe-ai-card awe-dom-card">
-								<div class="awe-health-head">
-									<div>
-										<h2><?php esc_html_e( 'Live Frontend DOM Audit', 'awe-seo' ); ?></h2>
-										<p class="description"><?php esc_html_e( 'Runs directly from your browser against the live homepage and /wp-sitemap-users-1.xml (works even on strict/free hosts).', 'awe-seo' ); ?></p>
-									</div>
-									<div class="awe-health-actions">
-										<span id="awe-dom-pill" class="awe-preview-count is-hidden"></span>
-										<button type="button" class="button button-secondary" id="awe-dom-check-btn"><?php esc_html_e( 'Run Live DOM Check', 'awe-seo' ); ?></button>
-									</div>
-								</div>
-								<div id="awe-dom-empty" class="awe-preview-empty">
-									<?php esc_html_e( 'Click "Run Live DOM Check" to verify your live H1 tag count, crawlable links, accessible icon links, and author sitemap exposure.', 'awe-seo' ); ?>
-								</div>
-								<ul id="awe-dom-list" class="awe-health-list is-hidden"></ul>
 							</div>
 
 							<div class="awe-ai-card awe-preview-card">
