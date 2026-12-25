@@ -4,6 +4,12 @@ All notable changes to **AWE SEO** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.2] - 2026-12-25
+
+### Changed
+- **WordPress.org Directory Compliance (`awe-seo.php`, `readme.txt`):** Trimmed `readme.txt` tags from 6 to 5 (Guideline 12), shortened `awe-seo.php` `Description` (138 chars) and `readme.txt` short description (136 chars) below 150 chars with zero third-party brand names in the main header, and added `FAQ` + `Upgrade Notice` sections.
+- **Native Translation & Schema Output (`awe-seo.php`, `includes/class-schema.php`):** Removed deprecated `load_plugin_textdomain()` call (auto-loaded since WP 4.6+) and switched JSON-LD output to `wp_print_inline_script_tag()` with `JSON_HEX_TAG`.
+
 ## [1.4.1] - 2026-12-25
 
 ### Improved

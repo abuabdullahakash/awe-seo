@@ -37,15 +37,18 @@ if ( ! class_exists( 'AWE_SEO_Schema' ) ) {
 				'@graph'   => array_values( $graph ),
 			];
 
-			$json = wp_json_encode( $payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+			$json = wp_json_encode( $payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG );
 			if ( ! is_string( $json ) || '' === $json ) {
 				return;
 			}
 
-			// Prevent closing script tag injection inside JSON string literals.
-			$json = str_replace( '</', '<\/', $json );
-
-			echo '<script type="application/ld+json" class="awe-seo-schema">' . $json . "</script>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			wp_print_inline_script_tag(
+				$json,
+				[
+					'type'  => 'application/ld+json',
+					'class' => 'awe-seo-schema',
+				]
+			);
 		}
 
 		/**

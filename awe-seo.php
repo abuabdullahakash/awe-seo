@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       AWE SEO
- * Description:       Zero-bloat technical SEO engine for WordPress (0 KB frontend CSS/JS) with Live DOM & DB SEO Score, 1-Click Yoast/Rank Math/AIOSEO Importer, Zero-API-Key AI Auto-SEO, CPT Sitemap & virtual robots.txt control, Auto Image Alt, JSON-LD Schema, and 301 Redirects.
- * Version:           1.4.1
+ * Description:       Zero-bloat WordPress technical SEO plugin with meta tags, Open Graph, JSON-LD Schema, XML sitemap hygiene, redirects, and live SEO audits.
+ * Version:           1.4.2
  * Requires at least: 5.8
  * Tested up to:      7.2
  * Requires PHP:      7.4
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AWE_SEO_VERSION', '1.4.1' );
+define( 'AWE_SEO_VERSION', '1.4.2' );
 define( 'AWE_SEO_FILE', __FILE__ );
 define( 'AWE_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AWE_SEO_URL', plugin_dir_url( __FILE__ ) );
@@ -53,7 +53,6 @@ if ( ! class_exists( 'AWE_SEO' ) ) {
 		}
 
 		private function __construct() {
-			add_action( 'init', [ $this, 'load_textdomain' ] );
 			add_action( 'plugins_loaded', [ $this, 'init' ], 20 );
 			add_filter( 'plugin_action_links_' . plugin_basename( AWE_SEO_FILE ), [ $this, 'add_action_links' ] );
 			add_action( 'update_option_' . AWE_SEO_OPTION, [ __CLASS__, 'flush_cache' ] );
@@ -242,19 +241,6 @@ if ( ! class_exists( 'AWE_SEO' ) ) {
 			}
 
 			return false;
-		}
-
-		/**
-		 * Load translations.
-		 *
-		 * @return void
-		 */
-		public function load_textdomain() {
-			load_plugin_textdomain(
-				'awe-seo',
-				false,
-				dirname( plugin_basename( AWE_SEO_FILE ) ) . '/languages'
-			);
 		}
 
 		/**

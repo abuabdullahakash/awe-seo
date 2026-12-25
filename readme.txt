@@ -1,14 +1,14 @@
 === AWE SEO ===
 Contributors: abuabdullahakash
-Tags: seo, meta tags, schema, open graph, redirects, sitemap
+Tags: seo, meta tags, schema, open graph, redirects
 Requires at least: 5.8
 Tested up to: 7.2
-Stable tag: 1.4.1
+Stable tag: 1.4.2
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Zero-bloat technical SEO engine for WordPress with custom meta titles/descriptions, Open Graph, JSON-LD Schema, core XML Sitemap hygiene, and 301 redirects.
+Zero-bloat WordPress technical SEO with meta tags, Open Graph, JSON-LD Schema, XML sitemap hygiene, 301 redirects, and live DOM/DB audits.
 
 == Description ==
 
@@ -36,7 +36,27 @@ AWE SEO delivers clean technical SEO without heavy admin bloat, arbitrary keywor
 2. Activate the plugin and configure **Settings > AWE SEO**.
 3. Customize individual posts, pages, or custom post types using the **AWE SEO** meta box.
 
+== Frequently Asked Questions ==
+
+= Does AWE SEO load any CSS or JavaScript on the frontend? =
+No. Public pages receive server-rendered `<head>` tags and JSON-LD Schema only (0 KB frontend CSS/JS).
+
+= Does AWE SEO send site data to external servers? =
+No. AWE SEO makes zero external HTTP requests and requires no API keys or external accounts.
+
+= What happens to my SEO data if I deactivate or delete the plugin? =
+All SEO settings, post meta, and 301 redirects are preserved by default so you can safely update or reinstall. Full cleanup only happens if you explicitly check the opt-in deletion box in `Indexing & Sitemap`.
+
+= Can I migrate from Yoast SEO, Rank Math, or All in One SEO? =
+Yes. Use `Settings > AWE SEO > Import / Migrate` to non-destructively copy titles, descriptions, canonical URLs, and noindex flags.
+
 == Changelog ==
+
+= 1.4.2 =
+* Prepared for WordPress.org Plugin Directory compliance: reduced `readme.txt` tags to the 5-tag limit (Guideline 12) and shortened both `awe-seo.php` and `readme.txt` short descriptions under 150 characters with zero third-party brand names in the plugin header.
+* Removed deprecated `load_plugin_textdomain()` hook (WordPress 4.6+ automatically loads directory translations).
+* Switched JSON-LD `<script>` output in `includes/class-schema.php` to native `wp_print_inline_script_tag()` with `JSON_HEX_TAG` encoding (eliminating raw `<script>` echo and `phpcs:ignore`).
+* Added Frequently Asked Questions and Upgrade Notice sections to `readme.txt`.
 
 = 1.4.1 =
 * Removed the `1460px` container cap so the AWE SEO admin workspace uses full screen width cleanly with zero right-side empty gap on wide displays.
@@ -69,3 +89,8 @@ AWE SEO delivers clean technical SEO without heavy admin bloat, arbitrary keywor
 
 = 1.0.0 =
 * Initial release with Settings API UI, SERP Preview Meta Box, `<head>` SEO output, JSON-LD Schema `@graph`, core XML Sitemap filtering, Auto-Conflict Guard, and 301 Redirect Manager.
+
+== Upgrade Notice ==
+
+= 1.4.2 =
+WordPress.org Plugin Directory compliance release: cleaner header/readme metadata, native `wp_print_inline_script_tag()` JSON-LD output with `JSON_HEX_TAG`, and removal of deprecated `load_plugin_textdomain()`.
