@@ -3,7 +3,7 @@ Contributors: abuabdullahakash
 Tags: seo, meta tags, schema, open graph, redirects, sitemap
 Requires at least: 5.8
 Tested up to: 7.2
-Stable tag: 1.3.1
+Stable tag: 1.4.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -16,6 +16,9 @@ AWE SEO delivers clean technical SEO without heavy admin bloat, arbitrary keywor
 
 = Features =
 * **Title, Meta Description & Auto-Excerpts:** Full per-post/page/CPT controls with live Google SERP preview and clean 155-character fallback excerpts.
+* **Live Frontend DOM Audit (Browser-Based):** Checks your live homepage right from the admin browser for a single `<h1>`, uncrawlable `#`/empty links, unnamed icon links, and `/wp-sitemap-users-1.xml` exposure (works even behind strict/free-host anti-bot cookies with 0 KB frontend load).
+* **1-Click SEO Migration (Yoast, Rank Math & AIOSEO):** Non-destructively scans and imports existing SEO Titles, Meta Descriptions, Canonical URLs, and Noindex flags into AWE SEO without touching your previous plugin's data.
+* **CPT XML Sitemap Exclusions & Virtual `robots.txt`:** Exclude any Custom Post Type from `/wp-sitemap.xml` with 1 click and safely append custom virtual `robots.txt` rules via WordPress filters (zero disk edits).
 * **Live Technical SEO Health Score (0–100):** Real verifiable 10-point site health check covering HTTPS, indexing visibility, duplicate title detection, meta coverage, Schema, and image `alt` coverage.
 * **Safe Reinstall Data Retention & Logo/Favicon Fallbacks:** Preserves all SEO settings, post meta, and 301 redirects by default if the plugin is deactivated or deleted (opt-in purge checkbox in settings), and automatically falls back to HTTPS Site Logo / 512px Site Icon for `og:image` and Schema Logo.
 * **Zero-API-Key AI Auto-SEO Bulk Engine:** Scan real posts, CPTs, and images (excluding internal builder templates) into a copy-ready prompt for any AI chat assistant, preview changes side-by-side, and apply in bulk with 1 click.
@@ -34,6 +37,12 @@ AWE SEO delivers clean technical SEO without heavy admin bloat, arbitrary keywor
 3. Customize individual posts, pages, or custom post types using the **AWE SEO** meta box.
 
 == Changelog ==
+
+= 1.4.0 =
+* Added **Browser-Based Live Frontend DOM Audit** inside `AI Auto-SEO`: inspects live homepage `<h1>` count, uncrawlable links (`#`, empty, missing `href`, `javascript:`), accessible icon links, and `/wp-sitemap-users-1.xml` exposure with zero server loopback issues and 0 KB frontend load.
+* Added **1-Click SEO Importer (`Import / Migrate` tab):** Non-destructively scans and migrates SEO Title, Meta Description, Canonical URL, and Noindex flags from **Yoast SEO**, **Rank Math SEO**, and **All in One SEO** with automatic template-tag resolution and optional overwrite protection.
+* Added **Per-CPT XML Sitemap Exclusions** (`wp_sitemaps_post_types`) and a **Virtual `robots.txt` Custom Rules Editor** (`robots_txt` filter, zero filesystem writes) in `Indexing & Sitemap`.
+* Upgraded the **Admin UI/UX** with modern 8pt card layouts, pill navigation tabs, accessible focus rings, quick XML Sitemap / `robots.txt` header shortcuts, and refined responsive grids (admin-only, 0 KB frontend assets).
 
 = 1.3.1 =
 * Hardened **Technical SEO Health Score** to eliminate vacuous freebies (empty titles score `0/10` instead of `10/10`), validate title/description SERP lengths (`30-65` / `110-165`), penalize raw camera filename alts (`IMG_1234`), and weight 80% of the score toward real on-page SEO quality and Schema/OG readiness.

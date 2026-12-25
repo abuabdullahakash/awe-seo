@@ -37,7 +37,7 @@
 			$('.awe-seo-panel').removeClass('is-active');
 			$('#awe-tab-' + tab).addClass('is-active');
 
-			if (tab === 'redirects' || tab === 'ai') {
+			if (tab === 'redirects' || tab === 'ai' || tab === 'import') {
 				$('.awe-seo-submit-row').addClass('is-hidden');
 			} else {
 				$('.awe-seo-submit-row').removeClass('is-hidden');
@@ -355,6 +355,244 @@
 			}).fail(function (xhr) {
 				var msg = (xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message) || 'Apply request failed.';
 				showAiStatus(msg, true);
+				$btn.prop('disabled', false);
+			});
+		});
+
+		// Browser-Based Live Frontend DOM Audit (works even behind free-host anti-bot cookies).
+		function renderDomAudit(checks) {
+			var $list = $('#awe-dom-list').empty();
+			var passed = 0;
+			$.each(checks, function (_, chk) {
+				if (chk.status === 'pass') {
+					passed++;
+				}
+				var $li = $('<li/>').addClass('awe-health-item is-' + chk.status);
+				var $top = $('<span/>').addClass('awe-health-item-top');
+				$top.append($('<strong/>').text(chk.label));
+				$top.append($('<span/>').addClass('awe-health-pts').text(chk.badge));
+				$li.append($top);
+				$li.append($('<span/>').addClass('awe-health-detail').text(chk.detail));
+				$list.append($li);
+			});
+
+			$('#awe-dom-empty').addClass('is-hidden');
+			$list.removeClass('is-hidden');
+			$('#awe-dom-pill')
+				.removeClass('is-hidden')
+				.text(passed + '/' + checks.length + ' Live Checks Passed');
+		}
+
+		$('#awe-dom-check-btn').on('click', function () {
+			if (!window.aweSeoAdmin || !aweSeoAdmin.homeUrl || typeof window.fetch !== 'function' || typeof window.DOMParser !== 'function') {
+				return;
+			}
+			var $btn = $(this);
+			var origText = $btn.text();
+			$btn.prop('disabled', true).text('Checking...');
+
+			var homeReq = window.fetch(aweSeoAdmin.homeUrl, { credentials: 'same-origin' })
+				.then(function (r) { return r.text(); });
+
+			var usersReq = window.fetch(aweSeoAdmin.usersSitemapUrl, { credentials: 'same-origin' })
+				.then(function (r) {
+					return r.text().then(function (txt) {
+						return { status: r.status, text: txt };
+					});
+				})
+				.catch(function () {
+					return { status: 0, text: '' };
+				});
+
+			Promise.all([homeReq, usersReq]).then(function (results) {
+				var html = results[0] || '';
+				var usersRes = results[1] || { status: 0, text: '' };
+				var parser = new window.DOMParser();
+				var doc = parser.parseFromString(html, 'text/html');
+
+				// Strip logged-in WP admin bar and non-visual nodes before auditing.
+				var removeNodes = doc.querySelectorAll('#wpadminbar, script, style, noscript, template');
+				for (var r = 0; r < removeNodes.length; r++) {
+					removeNodes[r].remove();
+				}
+
+				var h1s = doc.querySelectorAll('h1');
+				var h1Count = h1s.length;
+				var h1Check;
+				if (h1Count === 1) {
+					var h1Text = $.trim(h1s[0].textContent || '').slice(0, 60);
+					h1Check = {
+						label: 'Homepage H1 Tag',
+						status: 'pass',
+						badge: '1 H1',
+						detail: 'Single H1 detected: "' + h1Text + '"'
+					};
+				} else if (h1Count === 0) {
+					h1Check = {
+						label: 'Homepage H1 Tag',
+						status: 'fail',
+						badge: '0 H1',
+						detail: 'No H1 found on homepage. Set your main hero headline HTML tag to H1.'
+					};
+				} else {
+					h1Check = {
+						label: 'Homepage H1 Tag',
+						status: 'warn',
+						badge: h1Count + ' H1s',
+						detail: 'Multiple H1 tags found (' + h1Count + '). Keep one primary H1 per page.'
+					};
+				}
+
+				var anchors = doc.querySelectorAll('a');
+				var uncrawlable = [];
+				var unnamed = 0;
+
+				for (var i = 0; i < anchors.length; i++) {
+					var a = anchors[i];
+					var rawHref = a.getAttribute('href');
+					var hrefTrim = rawHref === null ? '' : $.trim(rawHref);
+					var txt = $.trim(a.textContent || '');
+					var aria = $.trim(a.getAttribute('aria-label') || a.getAttribute('aria-labelledby') || a.getAttribute('title') || '');
+					var imgWithAlt = a.querySelector('img[alt]:not([alt=""])');
+
+					if (rawHref === null || hrefTrim === '' || hrefTrim === '#' || /^javascript:/i.test(hrefTrim)) {
+						uncrawlable.push(txt || aria || '(icon link)');
+					}
+					if (!txt && !aria && !imgWithAlt) {
+						unnamed++;
+					}
+				}
+
+				var crawlCheck = uncrawlable.length === 0
+					? {
+						label: 'Crawlable Links',
+						status: 'pass',
+						badge: '0 Issues',
+						detail: 'All ' + anchors.length + ' links have valid crawlable href URLs.'
+					}
+					: {
+						label: 'Crawlable Links',
+						status: 'fail',
+						badge: uncrawlable.length + ' Found',
+						detail: 'Found ' + uncrawlable.length + ' uncrawlable link(s) (missing/empty/# href), e.g.: ' + uncrawlable.slice(0, 3).join(', ')
+					};
+
+				var a11yCheck = unnamed === 0
+					? {
+						label: 'Accessible Icon Links',
+						status: 'pass',
+						badge: '0 Unnamed',
+						detail: 'Every anchor link has visible text, alt text, or an aria-label.'
+					}
+					: {
+						label: 'Accessible Icon Links',
+						status: 'warn',
+						badge: unnamed + ' Unnamed',
+						detail: unnamed + ' icon/overlay link(s) have no discernible label. Add aria-label for Lighthouse Accessibility.'
+					};
+
+				var usersExposed = usersRes.status === 200 && usersRes.text.indexOf('<urlset') !== -1;
+				var usersCheck = usersExposed
+					? {
+						label: 'Author Sitemap Hygiene',
+						status: 'warn',
+						badge: 'Exposed',
+						detail: '/wp-sitemap-users-1.xml is public. Enable "Noindex author archives" in Indexing & Sitemap to hide it.'
+					}
+					: {
+						label: 'Author Sitemap Hygiene',
+						status: 'pass',
+						badge: 'Protected',
+						detail: '/wp-sitemap-users-1.xml is disabled or not publicly exposing author URLs.'
+					};
+
+				renderDomAudit([h1Check, crawlCheck, a11yCheck, usersCheck]);
+			}).catch(function () {
+				renderDomAudit([{
+					label: 'Live DOM Fetch',
+					status: 'warn',
+					badge: 'Blocked',
+					detail: 'Could not fetch homepage HTML from this browser session. Reload and retry.'
+				}]);
+			}).finally(function () {
+				$btn.prop('disabled', false).text(origText);
+			});
+		});
+
+		// 1-Click Yoast / Rank Math / AIOSEO Importer.
+		function showImportStatus(msg, isError) {
+			$('#awe-import-status')
+				.removeClass('is-hidden is-success is-error')
+				.addClass(isError ? 'is-error' : 'is-success')
+				.text(msg);
+		}
+
+		$('#awe-import-rescan-btn').on('click', function () {
+			if (!window.aweSeoAdmin || !aweSeoAdmin.ajaxUrl) {
+				return;
+			}
+			var $btn = $(this);
+			$btn.prop('disabled', true);
+
+			$.post(aweSeoAdmin.ajaxUrl, {
+				action: 'awe_seo_import_scan',
+				nonce: aweSeoAdmin.aiNonce
+			}).done(function (res) {
+				if (!res || !res.success || !res.data || !res.data.sources) {
+					showImportStatus('Database scan failed. Please reload and try again.', true);
+					return;
+				}
+				$.each(res.data.sources, function (slug, src) {
+					var cnt = parseInt(src.count, 10) || 0;
+					var $card = $('.awe-import-item[data-source="' + slug + '"]');
+					$card.toggleClass('has-data', cnt > 0);
+					$card.find('.awe-import-count').text(cnt + (cnt === 1 ? ' post found' : ' posts found'));
+					$card.find('.awe-import-run-btn')
+						.prop('disabled', cnt === 0)
+						.toggleClass('button-primary', cnt > 0)
+						.toggleClass('button-secondary', cnt === 0);
+				});
+				showImportStatus('Database rescanned cleanly.', false);
+			}).fail(function () {
+				showImportStatus('Database scan request failed.', true);
+			}).always(function () {
+				$btn.prop('disabled', false);
+			});
+		});
+
+		$(document).on('click', '.awe-import-run-btn', function () {
+			if (!window.aweSeoAdmin || !aweSeoAdmin.ajaxUrl) {
+				return;
+			}
+			var $btn = $(this);
+			var source = $btn.data('source');
+			var overwrite = $('#awe-import-overwrite').is(':checked') ? '1' : '0';
+			$btn.prop('disabled', true);
+
+			$.post(aweSeoAdmin.ajaxUrl, {
+				action: 'awe_seo_import_run',
+				nonce: aweSeoAdmin.aiNonce,
+				source: source,
+				overwrite: overwrite
+			}).done(function (res) {
+				if (res && res.success && res.data) {
+					if (res.data.health) {
+						renderHealthCard(res.data.health);
+					}
+					showImportStatus(
+						'Imported from ' + (res.data.source_label || source) + ': ' +
+						(res.data.imported_posts || 0) + ' post(s) updated (' + (res.data.imported_fields || 0) + ' field(s)), ' +
+						(res.data.skipped_posts || 0) + ' skipped. Original plugin data was left untouched.',
+						false
+					);
+				} else {
+					var msg = (res && res.data && res.data.message) || 'Import failed.';
+					showImportStatus(msg, true);
+				}
+			}).fail(function (xhr) {
+				var msg = (xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message) || 'Import request failed.';
+				showImportStatus(msg, true);
+			}).always(function () {
 				$btn.prop('disabled', false);
 			});
 		});

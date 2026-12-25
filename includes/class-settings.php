@@ -97,8 +97,10 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 			];
 
 			if ( 'settings_page_awe-seo' === $hook_suffix ) {
-				$localize['ajaxUrl'] = admin_url( 'admin-ajax.php' );
-				$localize['aiNonce'] = wp_create_nonce( 'awe_seo_ai_nonce' );
+				$localize['ajaxUrl']         = admin_url( 'admin-ajax.php' );
+				$localize['aiNonce']         = wp_create_nonce( 'awe_seo_ai_nonce' );
+				$localize['homeUrl']         = home_url( '/' );
+				$localize['usersSitemapUrl'] = home_url( '/wp-sitemap-users-1.xml' );
 			}
 
 			wp_localize_script(
@@ -140,6 +142,24 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 			foreach ( $booleans as $key ) {
 				$clean[ $key ] = ! empty( $input[ $key ] ) ? '1' : '0';
 			}
+
+			$allowed_types = AWE_SEO::get_indexable_post_types();
+			$raw_excluded  = isset( $input['sitemap_exclude_types'] ) && is_array( $input['sitemap_exclude_types'] )
+				? $input['sitemap_exclude_types']
+				: [];
+			$clean_excl    = [];
+			foreach ( $raw_excluded as $pt ) {
+				$pt_slug = sanitize_key( wp_unslash( (string) $pt ) );
+				if ( '' !== $pt_slug && in_array( $pt_slug, $allowed_types, true ) && ! in_array( $pt_slug, $clean_excl, true ) ) {
+					$clean_excl[] = $pt_slug;
+				}
+			}
+			$clean['sitemap_exclude_types'] = $clean_excl;
+
+			$raw_robots                 = isset( $input['custom_robots_txt'] ) ? (string) wp_unslash( $input['custom_robots_txt'] ) : '';
+			$raw_robots                 = str_replace( "\0", '', $raw_robots );
+			$clean_robots               = sanitize_textarea_field( $raw_robots );
+			$clean['custom_robots_txt'] = function_exists( 'mb_substr' ) ? mb_substr( $clean_robots, 0, 4000, 'UTF-8' ) : substr( $clean_robots, 0, 4000 );
 
 			$clean['verify_google'] = self::sanitize_verification_token( isset( $input['verify_google'] ) ? wp_unslash( (string) $input['verify_google'] ) : '' );
 			$clean['verify_bing']   = self::sanitize_verification_token( isset( $input['verify_bing'] ) ? wp_unslash( (string) $input['verify_bing'] ) : '' );
@@ -216,7 +236,7 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 
 			$settings    = AWE_SEO::get_settings();
 			$active_tab  = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'general';
-			$valid_tabs  = [ 'general', 'schema', 'indexing', 'redirects', 'ai' ];
+			$valid_tabs  = [ 'general', 'schema', 'indexing', 'redirects', 'ai', 'import' ];
 			if ( ! in_array( $active_tab, $valid_tabs, true ) ) {
 				$active_tab = 'general';
 			}
@@ -228,13 +248,29 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 			}
 
 			$sitemap_url   = home_url( '/wp-sitemap.xml' );
+			$robots_url    = home_url( '/robots.txt' );
 			$fallback_logo = AWE_SEO::get_site_fallback_image_url();
+			$indexable_pts = AWE_SEO::get_indexable_post_types();
+			$excluded_pts  = isset( $settings['sitemap_exclude_types'] ) && is_array( $settings['sitemap_exclude_types'] )
+				? $settings['sitemap_exclude_types']
+				: [];
+			$import_sources = class_exists( 'AWE_SEO_Importer' ) ? AWE_SEO_Importer::scan_sources() : [];
 			?>
 			<div class="wrap awe-seo-wrap">
-				<h1>
-					<?php esc_html_e( 'AWE SEO', 'awe-seo' ); ?>
-					<span class="awe-seo-badge">v<?php echo esc_html( AWE_SEO_VERSION ); ?> · Zero-Bloat</span>
-				</h1>
+				<div class="awe-seo-header">
+					<div class="awe-seo-header-left">
+						<h1>
+							<?php esc_html_e( 'AWE SEO', 'awe-seo' ); ?>
+							<span class="awe-seo-badge">v<?php echo esc_html( AWE_SEO_VERSION ); ?></span>
+							<span class="awe-seo-badge is-outline"><?php esc_html_e( '0 KB Frontend CSS/JS', 'awe-seo' ); ?></span>
+						</h1>
+						<p class="awe-seo-subtitle"><?php esc_html_e( 'Zero-bloat technical SEO, live DOM & DB health verification, AI Auto-SEO, XML sitemap control, and safe 1-click migration.', 'awe-seo' ); ?></p>
+					</div>
+					<div class="awe-seo-header-links">
+						<a href="<?php echo esc_url( $sitemap_url ); ?>" target="_blank" rel="noopener noreferrer" class="button button-secondary"><?php esc_html_e( 'View XML Sitemap', 'awe-seo' ); ?></a>
+						<a href="<?php echo esc_url( $robots_url ); ?>" target="_blank" rel="noopener noreferrer" class="button button-secondary"><?php esc_html_e( 'View robots.txt', 'awe-seo' ); ?></a>
+					</div>
+				</div>
 
 				<?php if ( isset( $_GET['redirects_saved'] ) ) : ?>
 					<div class="notice notice-success is-dismissible">
@@ -262,6 +298,7 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 					<a href="#indexing" data-awe-tab="indexing" class="nav-tab <?php echo 'indexing' === $active_tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Indexing & Sitemap', 'awe-seo' ); ?></a>
 					<a href="#redirects" data-awe-tab="redirects" class="nav-tab <?php echo 'redirects' === $active_tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( '301 Redirects', 'awe-seo' ); ?></a>
 					<a href="#ai" data-awe-tab="ai" class="nav-tab <?php echo 'ai' === $active_tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'AI Auto-SEO', 'awe-seo' ); ?></a>
+					<a href="#import" data-awe-tab="import" class="nav-tab <?php echo 'import' === $active_tab ? 'nav-tab-active' : ''; ?>"><?php esc_html_e( 'Import / Migrate', 'awe-seo' ); ?></a>
 				</nav>
 
 				<!-- Form A: Settings API for General, Schema & Social, and Indexing & Sitemap -->
@@ -424,7 +461,36 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 										<strong><?php esc_html_e( 'Active Core Sitemap:', 'awe-seo' ); ?></strong>
 										<a href="<?php echo esc_url( $sitemap_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $sitemap_url ); ?></a>
 									</p>
-									<p class="description"><?php esc_html_e( 'AWE SEO automatically excludes any post or page marked "Noindex" from the WordPress XML sitemap with zero background cron overhead.', 'awe-seo' ); ?></p>
+									<p class="description"><?php esc_html_e( 'AWE SEO automatically excludes any post marked "Noindex" and internal page-builder templates from the WordPress XML sitemap with zero background cron overhead.', 'awe-seo' ); ?></p>
+								</td>
+							</tr>
+							<tr>
+								<th scope="row"><?php esc_html_e( 'Exclude Post Types from Sitemap', 'awe-seo' ); ?></th>
+								<td>
+									<div class="awe-cpt-grid">
+										<?php foreach ( $indexable_pts as $pt_slug ) : ?>
+											<?php
+											$pt_obj   = get_post_type_object( $pt_slug );
+											$pt_label = ( $pt_obj && ! empty( $pt_obj->labels->name ) ) ? $pt_obj->labels->name : $pt_slug;
+											?>
+											<label class="awe-cpt-pill">
+												<input type="checkbox" name="<?php echo esc_attr( AWE_SEO_OPTION ); ?>[sitemap_exclude_types][]" value="<?php echo esc_attr( $pt_slug ); ?>" <?php checked( in_array( $pt_slug, $excluded_pts, true ) ); ?> />
+												<span><?php echo esc_html( $pt_label ); ?></span>
+												<code><?php echo esc_html( $pt_slug ); ?></code>
+											</label>
+										<?php endforeach; ?>
+									</div>
+									<p class="description"><?php esc_html_e( 'Checked post types will be removed from /wp-sitemap.xml (useful for portfolio-only or redirect-only CPTs).', 'awe-seo' ); ?></p>
+								</td>
+							</tr>
+							<tr>
+								<th scope="row"><label for="awe-custom-robots"><?php esc_html_e( 'Virtual robots.txt Custom Rules', 'awe-seo' ); ?></label></th>
+								<td>
+									<textarea id="awe-custom-robots" rows="5" class="large-text code" name="<?php echo esc_attr( AWE_SEO_OPTION ); ?>[custom_robots_txt]" placeholder="User-agent: *&#10;Disallow: /private-area/"><?php echo esc_textarea( $settings['custom_robots_txt'] ); ?></textarea>
+									<p class="description">
+										<?php esc_html_e( 'Appended safely via the WordPress robots_txt filter (zero disk edits). Active when Search Engine Visibility allows indexing. Preview:', 'awe-seo' ); ?>
+										<a href="<?php echo esc_url( $robots_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $robots_url ); ?></a>
+									</p>
 								</td>
 							</tr>
 							<tr>
@@ -439,7 +505,7 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 						</table>
 					</div>
 
-					<div class="awe-seo-submit-row <?php echo in_array( $active_tab, [ 'redirects', 'ai' ], true ) ? 'is-hidden' : ''; ?>">
+					<div class="awe-seo-submit-row <?php echo in_array( $active_tab, [ 'redirects', 'ai', 'import' ], true ) ? 'is-hidden' : ''; ?>">
 						<?php submit_button( esc_html__( 'Save SEO Settings', 'awe-seo' ) ); ?>
 					</div>
 				</form>
@@ -583,6 +649,23 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 								</ul>
 							</div>
 
+							<div class="awe-ai-card awe-dom-card">
+								<div class="awe-health-head">
+									<div>
+										<h2><?php esc_html_e( 'Live Frontend DOM Audit', 'awe-seo' ); ?></h2>
+										<p class="description"><?php esc_html_e( 'Runs directly from your browser against the live homepage and /wp-sitemap-users-1.xml (works even on strict/free hosts).', 'awe-seo' ); ?></p>
+									</div>
+									<div class="awe-health-actions">
+										<span id="awe-dom-pill" class="awe-preview-count is-hidden"></span>
+										<button type="button" class="button button-secondary" id="awe-dom-check-btn"><?php esc_html_e( 'Run Live DOM Check', 'awe-seo' ); ?></button>
+									</div>
+								</div>
+								<div id="awe-dom-empty" class="awe-preview-empty">
+									<?php esc_html_e( 'Click "Run Live DOM Check" to verify your live H1 tag count, crawlable links, accessible icon links, and author sitemap exposure.', 'awe-seo' ); ?>
+								</div>
+								<ul id="awe-dom-list" class="awe-health-list is-hidden"></ul>
+							</div>
+
 							<div class="awe-ai-card awe-preview-card">
 								<div class="awe-preview-head">
 									<h2><?php esc_html_e( 'Live Changes Preview', 'awe-seo' ); ?></h2>
@@ -594,6 +677,47 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 								<div id="awe-ai-preview-wrap" class="awe-ai-preview-wrap is-hidden"></div>
 							</div>
 						</div>
+					</div>
+				</div>
+
+				<!-- Panel F: Safe 1-Click SEO Importer / Migration -->
+				<div id="awe-tab-import" class="awe-seo-panel <?php echo 'import' === $active_tab ? 'is-active' : ''; ?>">
+					<div class="awe-ai-card awe-import-card">
+						<div class="awe-health-head">
+							<div>
+								<h2><?php esc_html_e( '1-Click SEO Migration (Yoast, Rank Math & AIOSEO)', 'awe-seo' ); ?></h2>
+								<p class="description"><?php esc_html_e( 'Safely copy SEO Titles, Meta Descriptions, Canonical URLs, and Noindex flags from your previous SEO plugin into AWE SEO. Non-destructive: your original plugin metadata is never deleted.', 'awe-seo' ); ?></p>
+							</div>
+							<div class="awe-health-actions">
+								<button type="button" class="button button-secondary" id="awe-import-rescan-btn"><?php esc_html_e( 'Rescan Database', 'awe-seo' ); ?></button>
+							</div>
+						</div>
+
+						<div class="awe-import-options">
+							<label>
+								<input type="checkbox" id="awe-import-overwrite" value="1" />
+								<strong><?php esc_html_e( 'Overwrite existing AWE SEO values', 'awe-seo' ); ?></strong>
+								<span class="description"><?php esc_html_e( '(Leave unchecked to only fill empty fields safely.)', 'awe-seo' ); ?></span>
+							</label>
+						</div>
+
+						<div id="awe-import-grid" class="awe-import-grid">
+							<?php foreach ( $import_sources as $src ) : ?>
+								<?php $cnt = (int) $src['count']; ?>
+								<div class="awe-import-item <?php echo $cnt > 0 ? 'has-data' : ''; ?>" data-source="<?php echo esc_attr( $src['slug'] ); ?>">
+									<div class="awe-import-item-head">
+										<h3><?php echo esc_html( $src['label'] ); ?></h3>
+										<span class="awe-import-count"><?php echo esc_html( sprintf( _n( '%d post found', '%d posts found', $cnt, 'awe-seo' ), $cnt ) ); ?></span>
+									</div>
+									<p class="description"><?php esc_html_e( 'Imports SEO Title, Meta Description, Canonical URL, and Noindex state (resolves common title template tags automatically).', 'awe-seo' ); ?></p>
+									<button type="button" class="button <?php echo $cnt > 0 ? 'button-primary' : 'button-secondary'; ?> awe-import-run-btn" data-source="<?php echo esc_attr( $src['slug'] ); ?>" <?php disabled( 0 === $cnt ); ?>>
+										<?php echo esc_html( sprintf( __( 'Import from %s', 'awe-seo' ), $src['label'] ) ); ?>
+									</button>
+								</div>
+							<?php endforeach; ?>
+						</div>
+
+						<div id="awe-import-status" class="awe-ai-status is-hidden"></div>
 					</div>
 				</div>
 			</div>

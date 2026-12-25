@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       AWE SEO
- * Description:       Zero-bloat technical SEO engine for WordPress — custom meta titles & descriptions, auto-excerpts, Auto Image Alt, Zero-API-Key AI Auto-SEO, Live Technical SEO Score, Site Logo/Favicon OG & Schema fallbacks, safe reinstall data retention, JSON-LD Schema, XML Sitemap hygiene, and 301 Redirects.
- * Version:           1.3.1
+ * Description:       Zero-bloat technical SEO engine for WordPress (0 KB frontend CSS/JS) with Live DOM & DB SEO Score, 1-Click Yoast/Rank Math/AIOSEO Importer, Zero-API-Key AI Auto-SEO, CPT Sitemap & virtual robots.txt control, Auto Image Alt, JSON-LD Schema, and 301 Redirects.
+ * Version:           1.4.0
  * Requires at least: 5.8
  * Tested up to:      7.2
  * Requires PHP:      7.4
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AWE_SEO_VERSION', '1.3.1' );
+define( 'AWE_SEO_VERSION', '1.4.0' );
 define( 'AWE_SEO_FILE', __FILE__ );
 define( 'AWE_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AWE_SEO_URL', plugin_dir_url( __FILE__ ) );
@@ -93,11 +93,13 @@ if ( ! class_exists( 'AWE_SEO' ) ) {
 				'noindex_date'         => '1',
 				'noindex_author'       => '0',
 				'redirect_attachments' => '1',
-				'auto_image_alt'          => '1',
-				'smart_desc_fallback'     => '1',
+				'auto_image_alt'           => '1',
+				'smart_desc_fallback'      => '1',
 				'delete_data_on_uninstall' => '0',
-				'verify_google'           => '',
-				'verify_bing'          => '',
+				'sitemap_exclude_types'    => [],
+				'custom_robots_txt'        => '',
+				'verify_google'            => '',
+				'verify_bing'              => '',
 			];
 		}
 
@@ -272,6 +274,7 @@ if ( ! class_exists( 'AWE_SEO' ) ) {
 			if ( is_admin() ) {
 				require_once AWE_SEO_DIR . 'includes/class-meta-box.php';
 				require_once AWE_SEO_DIR . 'includes/class-ai-assistant.php';
+				require_once AWE_SEO_DIR . 'includes/class-importer.php';
 			}
 
 			$conflict = self::detect_conflicting_seo_plugin();

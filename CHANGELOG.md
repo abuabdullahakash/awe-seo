@@ -4,6 +4,16 @@ All notable changes to **AWE SEO** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-25
+
+### Added
+- **Browser-Based Live Frontend DOM Audit (`includes/class-settings.php`, `assets/admin.js`):** Checks live homepage `<h1>` count, crawlable `<a>` links, accessible icon labels, and `/wp-sitemap-users-1.xml` exposure directly from the admin browser (strips `#wpadminbar` automatically and works cleanly behind free-host anti-bot cookies).
+- **1-Click Yoast / Rank Math / AIOSEO Importer (`includes/class-importer.php`, `includes/class-settings.php`, `assets/admin.js`):** Non-destructive `Import / Migrate` tab that scans importable post counts using prepared SQL queries and imports titles, descriptions, canonicals, and noindex flags with safe placeholder variable resolution (`%%title%%`, `%title%`, `#post_title`).
+- **Per-CPT Sitemap Exclusions & Virtual `robots.txt` (`includes/class-sitemap.php`, `includes/class-settings.php`):** Added `wp_sitemaps_post_types` exclusion checkboxes for any public post type and a safe `robots_txt` filter editor (zero disk file writes).
+
+### Improved
+- **Polished Admin UI/UX (`assets/admin.css`, `includes/class-settings.php`):** Modern SaaS-grade 8pt spacing grid, card-based settings panels, pill tab bar with accessible focus outlines, quick header shortcuts to `/wp-sitemap.xml` and `/robots.txt`, and responsive 3-column importer cards while keeping frontend CSS/JS strictly at `0 KB`.
+
 ## [1.3.1] - 2026-12-09
 
 ### Changed & Hardened
