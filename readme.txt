@@ -3,7 +3,7 @@ Contributors: abuabdullahakash
 Tags: seo, meta tags, schema, open graph, redirects
 Requires at least: 5.8
 Tested up to: 7.2
-Stable tag: 1.4.2
+Stable tag: 1.5.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -21,8 +21,10 @@ AWE SEO delivers clean technical SEO without heavy admin bloat, arbitrary keywor
 * **CPT XML Sitemap Exclusions & Virtual `robots.txt`:** Exclude any Custom Post Type from `/wp-sitemap.xml` with 1 click and safely append custom virtual `robots.txt` rules via WordPress filters (zero disk edits).
 * **Live Technical SEO Health Score (0–100):** Real verifiable 10-point site health check covering HTTPS, indexing visibility, duplicate title detection, meta coverage, Schema, and image `alt` coverage.
 * **Safe Reinstall Data Retention & Logo/Favicon Fallbacks:** Preserves all SEO settings, post meta, and 301 redirects by default if the plugin is deactivated or deleted (opt-in purge checkbox in settings), and automatically falls back to HTTPS Site Logo / 512px Site Icon for `og:image` and Schema Logo.
-* **Zero-API-Key AI Auto-SEO Bulk Engine:** Scan real posts, CPTs, and images (excluding internal builder templates) into a copy-ready prompt for any AI chat assistant, preview changes side-by-side, and apply in bulk with 1 click.
-* **Auto Image `alt` & Smart Description Fallbacks:** Automatically assigns readable `alt` text from image filenames on upload, fills empty `<img>` `alt` tags in content, and reads safe custom meta fields when post editors are empty.
+* **Zero-API-Key AI Auto-SEO Bulk Engine:** Scan real posts, CPTs, and images (excluding internal builder templates) into a copy-ready prompt for any AI chat assistant, edit image alt text inline or mark decorative images (`alt=""`), preview changes side-by-side, and apply in bulk with 1 click.
+* **Pre-Batch Snapshot & 1-Click Rollback Log:** Automatically stores a non-autoloaded snapshot of previous SEO settings, post meta, and image alt/decorative flags before every bulk apply (last 5 batches) for instant 1-click rollback.
+* **Accessibility-Safe Decorative Image Skip:** Automatically preserves empty `alt=""` on images marked with `role="presentation"`, `role="none"`, `aria-hidden="true"`, decorative classes, or `_awe_seo_decorative`, and excludes them from alt text penalties.
+* **Auto Image `alt` & Smart Description Fallbacks:** Automatically assigns readable `alt` text from image filenames on upload, fills empty informative `<img>` `alt` tags in content, and reads safe custom meta fields when post editors are empty.
 * **Canonical & Robots Hygiene:** Native `wp_robots` filtering, custom canonical URLs, and automatic `noindex` controls for search, date, and author archives.
 * **Open Graph & Twitter Cards:** Automatic image, locale, title, description, and article timestamp metadata.
 * **JSON-LD `@graph` Schema:** `WebSite`, `Organization` or `Person`, `WebPage`, `BlogPosting`, and `BreadcrumbList` schema with strict JSON escaping.
@@ -50,7 +52,16 @@ All SEO settings, post meta, and 301 redirects are preserved by default so you c
 = Can I migrate from Yoast SEO, Rank Math, or All in One SEO? =
 Yes. Use `Settings > AWE SEO > Import / Migrate` to non-destructively copy titles, descriptions, canonical URLs, and noindex flags.
 
+= Can I undo a bulk AI Auto-SEO batch or skip decorative images? =
+Yes. Every bulk apply saves a non-autoloaded pre-batch snapshot (last 5 batches) with a 1-click Rollback button. You can also edit image alt text inline or mark images as decorative (`alt=""`) right inside the preview table, and AWE SEO automatically skips images with `role="presentation"`, `role="none"`, or `aria-hidden="true"`.
+
 == Changelog ==
+
+= 1.5.0 =
+* Added **Accessibility-Safe Decorative Image Skip** (`includes/class-frontend.php`, `includes/class-ai-assistant.php`): preserves empty `alt=""` on images with `role="presentation"`, `role="none"`, `aria-hidden="true"`, `data-decorative`, decorative classes, or `_awe_seo_decorative` meta, and excludes decorative images from alt-coverage scans and score penalties.
+* Added **Inline Image Alt Editing & Decorative Toggle** in the Live Changes Preview table (`assets/admin.js`, `assets/admin.css`): edit each proposed `alt_text` or mark it decorative before clicking Apply All Changes.
+* Added **Pre-Batch Snapshot & 1-Click Rollback Log** (`includes/class-ai-assistant.php`, `includes/class-settings.php`, `assets/admin.js`): stores the last 5 bulk apply snapshots in a non-autoloaded option (`awe_seo_batch_history`) so any batch can be restored cleanly in 1 click (including deleting meta keys that did not exist prior to the batch).
+* Updated `uninstall.php` to clean up `awe_seo_batch_history` and `_awe_seo_decorative` when opt-in data removal is enabled.
 
 = 1.4.2 =
 * Prepared for WordPress.org Plugin Directory compliance: reduced `readme.txt` tags to the 5-tag limit (Guideline 12) and shortened both `awe-seo.php` and `readme.txt` short descriptions under 150 characters with zero third-party brand names in the plugin header.
@@ -91,6 +102,9 @@ Yes. Use `Settings > AWE SEO > Import / Migrate` to non-destructively copy title
 * Initial release with Settings API UI, SERP Preview Meta Box, `<head>` SEO output, JSON-LD Schema `@graph`, core XML Sitemap filtering, Auto-Conflict Guard, and 301 Redirect Manager.
 
 == Upgrade Notice ==
+
+= 1.5.0 =
+Adds accessibility-safe decorative image skipping, inline image alt editing inside Live Changes Preview, and non-autoloaded pre-batch snapshots with 1-click rollback (last 5 batches).
 
 = 1.4.2 =
 WordPress.org Plugin Directory compliance release: cleaner header/readme metadata, native `wp_print_inline_script_tag()` JSON-LD output with `JSON_HEX_TAG`, and removal of deprecated `load_plugin_textdomain()`.

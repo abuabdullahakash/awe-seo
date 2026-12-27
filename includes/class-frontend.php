@@ -253,6 +253,40 @@ if ( ! class_exists( 'AWE_SEO_Frontend' ) ) {
 		}
 
 		/**
+		 * Check whether an HTML <img> tag is marked decorative for accessibility.
+		 *
+		 * @param string $tag Full <img ...> tag markup.
+		 * @return bool
+		 */
+		public static function is_decorative_img_tag( $tag ) {
+			$tag = (string) $tag;
+			if ( '' === $tag ) {
+				return false;
+			}
+
+			if ( 1 === preg_match( '/\brole\s*=\s*(["\'])(?:presentation|none)\1/i', $tag ) ) {
+				return true;
+			}
+			if ( 1 === preg_match( '/\baria-hidden\s*=\s*(["\'])true\1/i', $tag ) ) {
+				return true;
+			}
+			if ( 1 === preg_match( '/\bdata-(?:awe-)?decorative\s*=\s*(["\'])(?:1|true)\1/i', $tag ) ) {
+				return true;
+			}
+			if ( 1 === preg_match( '/\bclass\s*=\s*(["\'])[^"\']*\b(?:awe-decorative|decorative)\b[^"\']*\1/i', $tag ) ) {
+				return true;
+			}
+			if ( preg_match( '/\bwp-image-(\d+)\b/i', $tag, $wp_img_match ) ) {
+				$img_id = absint( $wp_img_match[1] );
+				if ( $img_id > 0 && '1' === (string) get_post_meta( $img_id, '_awe_seo_decorative', true ) ) {
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		/**
 		 * Automatically set clean alt text on new image uploads if empty.
 		 *
 		 * @param int $attachment_id Attachment post ID.
@@ -261,6 +295,10 @@ if ( ! class_exists( 'AWE_SEO_Frontend' ) ) {
 		public function maybe_set_upload_alt( $attachment_id ) {
 			$settings = AWE_SEO::get_settings();
 			if ( '1' !== $settings['auto_image_alt'] || ! wp_attachment_is_image( $attachment_id ) ) {
+				return;
+			}
+
+			if ( '1' === (string) get_post_meta( $attachment_id, '_awe_seo_decorative', true ) ) {
 				return;
 			}
 
@@ -298,8 +336,19 @@ if ( ! class_exists( 'AWE_SEO_Frontend' ) ) {
 				return $attr;
 			}
 
-			$att_id = ( $attachment instanceof WP_Post ) ? $attachment->ID : absint( $attachment );
-			$alt    = '';
+			$role        = isset( $attr['role'] ) ? strtolower( trim( (string) $attr['role'] ) ) : '';
+			$aria_hidden = isset( $attr['aria-hidden'] ) ? strtolower( trim( (string) $attr['aria-hidden'] ) ) : '';
+			$att_id      = ( $attachment instanceof WP_Post ) ? $attachment->ID : absint( $attachment );
+			$is_dec_meta = $att_id > 0 && '1' === (string) get_post_meta( $att_id, '_awe_seo_decorative', true );
+			$cls         = isset( $attr['class'] ) ? (string) $attr['class'] : '';
+			$is_dec_cls  = ( '' !== $cls && 1 === preg_match( '/\b(?:awe-decorative|decorative)\b/i', $cls ) );
+
+			if ( in_array( $role, [ 'presentation', 'none' ], true ) || 'true' === $aria_hidden || $is_dec_meta || $is_dec_cls ) {
+				$attr['alt'] = '';
+				return $attr;
+			}
+
+			$alt = '';
 
 			if ( $att_id > 0 ) {
 				$file = (string) get_post_meta( $att_id, '_wp_attached_file', true );
@@ -342,6 +391,10 @@ if ( ! class_exists( 'AWE_SEO_Frontend' ) ) {
 				'/<img\b[^>]*>/i',
 				static function ( $matches ) use ( $post_title ) {
 					$tag = $matches[0];
+
+					if ( AWE_SEO_Frontend::is_decorative_img_tag( $tag ) ) {
+						return $tag;
+					}
 
 					if ( preg_match( '/\balt\s*=\s*(["\'])(.*?)\1/i', $tag, $alt_match ) ) {
 						if ( '' !== trim( $alt_match[2] ) ) {

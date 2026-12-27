@@ -4,6 +4,16 @@ All notable changes to **AWE SEO** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2026-12-27
+
+### Added
+- **Accessibility-Safe Decorative Image Skip (`includes/class-frontend.php`, `includes/class-ai-assistant.php`):** Automatically skips `alt` fallback injection on images with `role="presentation"`, `role="none"`, `aria-hidden="true"`, `data-decorative`, `awe-decorative`/`decorative` classes, or `_awe_seo_decorative` post meta, and excludes decorative images from scan queues and Media Library alt-coverage penalties.
+- **Inline Image Alt Editing & Decorative Toggle (`assets/admin.js`, `assets/admin.css`):** Live Changes Preview now renders editable text inputs and a `Decorative (alt="")` checkbox per image row, synced cleanly with the JSON payload before saving.
+- **Pre-Batch Snapshot & 1-Click Rollback Log (`includes/class-ai-assistant.php`, `includes/class-settings.php`, `assets/admin.js`, `assets/admin.css`):** Stores non-autoloaded snapshots of previous global settings, post SEO meta, and image alt/decorative flags before every bulk apply (retaining the last 5 batches) with a 1-click Rollback action that restores prior values and removes meta keys that did not exist before the batch.
+
+### Changed
+- **Opt-In Uninstall Hygiene (`uninstall.php`):** Removes `awe_seo_batch_history` and `_awe_seo_decorative` only when the administrator enables `delete_data_on_uninstall`.
+
 ## [1.4.2] - 2026-12-25
 
 ### Changed

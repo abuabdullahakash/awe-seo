@@ -13,13 +13,15 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 
 	class AWE_SEO_AI_Assistant {
 
-		const MAX_JSON_BYTES = 524288; // 512 KB cap.
-		const MAX_ITEMS      = 300;
+		const MAX_JSON_BYTES    = 524288; // 512 KB cap.
+		const MAX_ITEMS         = 300;
+		const MAX_BATCH_HISTORY = 5;
 
 		public function __construct() {
 			add_action( 'wp_ajax_awe_seo_ai_scan', [ $this, 'ajax_scan' ] );
 			add_action( 'wp_ajax_awe_seo_ai_apply', [ $this, 'ajax_apply' ] );
 			add_action( 'wp_ajax_awe_seo_health_check', [ $this, 'ajax_health_check' ] );
+			add_action( 'wp_ajax_awe_seo_rollback_batch', [ $this, 'ajax_rollback_batch' ] );
 		}
 
 		/**
@@ -110,9 +112,10 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 				]
 			);
 
-			$total_images   = count( $image_ids );
-			$missing_images = 0;
-			$audit_images   = [];
+			$total_images      = count( $image_ids );
+			$missing_images    = 0;
+			$decorative_images = 0;
+			$audit_images      = [];
 
 			foreach ( $image_ids as $img_id ) {
 				$img_post = get_post( $img_id );
@@ -120,14 +123,20 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 					continue;
 				}
 
-				$cur_alt = trim( (string) get_post_meta( $img_id, '_wp_attachment_image_alt', true ) );
-				$is_miss = ( '' === $cur_alt );
+				$is_decorative = ( '1' === (string) get_post_meta( $img_id, '_awe_seo_decorative', true ) );
+				$cur_alt       = trim( (string) get_post_meta( $img_id, '_wp_attachment_image_alt', true ) );
+
+				if ( $is_decorative ) {
+					$decorative_images++;
+				}
+
+				$is_miss = ( ! $is_decorative && '' === $cur_alt );
 
 				if ( $is_miss ) {
 					$missing_images++;
 				}
 
-				if ( 'missing' === $scope && ! $is_miss ) {
+				if ( 'missing' === $scope && ( $is_decorative || ! $is_miss ) ) {
 					continue;
 				}
 
@@ -140,6 +149,7 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 					'filename'    => $filename,
 					'attached_to' => $parent_title,
 					'current_alt' => $cur_alt,
+					'decorative'  => $is_decorative,
 				];
 			}
 
@@ -170,12 +180,13 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 			wp_send_json_success(
 				[
 					'stats'  => [
-						'total_posts'    => $total_posts,
-						'missing_posts'  => $missing_posts,
-						'queued_posts'   => count( $audit_posts ),
-						'total_images'   => $total_images,
-						'missing_images' => $missing_images,
-						'queued_images'  => count( $audit_images ),
+						'total_posts'       => $total_posts,
+						'missing_posts'     => $missing_posts,
+						'queued_posts'      => count( $audit_posts ),
+						'total_images'      => $total_images,
+						'missing_images'    => $missing_images,
+						'decorative_images' => $decorative_images,
+						'queued_images'     => count( $audit_images ),
 					],
 					'audit'  => $audit,
 					'prompt' => $prompt,
@@ -271,6 +282,7 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 				'5. For every item in "images":',
 				'   - Preserve the exact integer "id".',
 				'   - "alt_text": 5-14 words describing the image clearly using its filename and "attached_to" post context. Do NOT start with "Image of" or "Picture of".',
+				'   - For purely decorative images (spacers, dividers, ornamental icons without informational content), return {"id":456,"alt_text":"","decorative":true} so AWE SEO intentionally keeps alt="".',
 				'6. Never invent facts, prices, or claims not supported by the audit JSON.',
 				'',
 				'SITE AUDIT JSON:',
@@ -397,6 +409,16 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 						continue;
 					}
 
+					$decorative = ! empty( $row['decorative'] );
+					if ( $decorative ) {
+						$clean_images[] = [
+							'id'         => $id,
+							'alt_text'   => '',
+							'decorative' => true,
+						];
+						continue;
+					}
+
 					$alt = isset( $row['alt_text'] ) ? sanitize_text_field( (string) $row['alt_text'] ) : '';
 					$alt = self::cap_length( $alt, 180 );
 
@@ -405,8 +427,9 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 					}
 
 					$clean_images[] = [
-						'id'       => $id,
-						'alt_text' => $alt,
+						'id'         => $id,
+						'alt_text'   => $alt,
+						'decorative' => false,
 					];
 				}
 			}
@@ -438,32 +461,71 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 		}
 
 		/**
-		 * Validate nonce/capability and apply AI-generated SEO metadata in bulk.
+		 * Resolve the batch history option name safely.
 		 *
-		 * @return void
+		 * @return string
 		 */
-		public function ajax_apply() {
-			check_ajax_referer( 'awe_seo_ai_nonce', 'nonce' );
+		private static function get_history_option_name() {
+			return defined( 'AWE_SEO_BATCH_HISTORY_OPTION' ) ? AWE_SEO_BATCH_HISTORY_OPTION : 'awe_seo_batch_history';
+		}
 
-			if ( ! current_user_can( 'manage_options' ) ) {
-				wp_send_json_error( [ 'message' => esc_html__( 'Unauthorized access.', 'awe-seo' ) ], 403 );
+		/**
+		 * Return lightweight batch history summaries without exposing full previous snapshots.
+		 *
+		 * @return array
+		 */
+		public static function get_batch_history_summaries() {
+			$history = get_option( self::get_history_option_name(), [] );
+			if ( ! is_array( $history ) ) {
+				return [];
 			}
 
-			$raw    = isset( $_POST['payload'] ) ? wp_unslash( (string) $_POST['payload'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-			$parsed = self::parse_ai_json( $raw );
-
-			if ( is_wp_error( $parsed ) ) {
-				wp_send_json_error( [ 'message' => esc_html( $parsed->get_error_message() ) ], 400 );
+			$summaries = [];
+			foreach ( $history as $entry ) {
+				if ( ! is_array( $entry ) || empty( $entry['id'] ) ) {
+					continue;
+				}
+				$sum         = isset( $entry['summary'] ) && is_array( $entry['summary'] ) ? $entry['summary'] : [];
+				$summaries[] = [
+					'id'             => (string) $entry['id'],
+					'created_at'     => isset( $entry['created_at'] ) ? (string) $entry['created_at'] : '',
+					'rolled_back'    => ! empty( $entry['rolled_back'] ),
+					'rolled_back_at' => isset( $entry['rolled_back_at'] ) ? (string) $entry['rolled_back_at'] : '',
+					'summary'        => [
+						'settings'   => isset( $sum['settings'] ) ? absint( $sum['settings'] ) : 0,
+						'posts'      => isset( $sum['posts'] ) ? absint( $sum['posts'] ) : 0,
+						'images'     => isset( $sum['images'] ) ? absint( $sum['images'] ) : 0,
+						'decorative' => isset( $sum['decorative'] ) ? absint( $sum['decorative'] ) : 0,
+					],
+				];
 			}
 
-			$updated_settings = 0;
-			$updated_posts    = 0;
-			$updated_images   = 0;
-			$skipped          = 0;
+			return $summaries;
+		}
+
+		/**
+		 * Apply a sanitized AI batch payload while recording a non-autoloaded rollback snapshot.
+		 *
+		 * @param array $parsed Sanitized payload from parse_ai_json().
+		 * @return array
+		 */
+		public static function apply_batch( $parsed ) {
+			$updated_settings   = 0;
+			$updated_posts      = 0;
+			$updated_images     = 0;
+			$updated_decorative = 0;
+			$skipped            = 0;
+
+			$previous = [
+				'site_settings' => null,
+				'posts'         => [],
+				'images'        => [],
+			];
 
 			if ( ! empty( $parsed['site_settings'] ) ) {
-				$current = AWE_SEO::get_settings();
-				$merged  = $current;
+				$current                   = AWE_SEO::get_settings();
+				$previous['site_settings'] = $current;
+				$merged                    = $current;
 				foreach ( $parsed['site_settings'] as $sk => $sv ) {
 					if ( '' !== $sv ) {
 						$merged[ $sk ] = $sv;
@@ -494,6 +556,14 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 					continue;
 				}
 
+				$previous['posts'][] = [
+					'id'        => (int) $item['id'],
+					'had_title' => metadata_exists( 'post', $item['id'], '_awe_seo_title' ),
+					'title'     => (string) get_post_meta( $item['id'], '_awe_seo_title', true ),
+					'had_desc'  => metadata_exists( 'post', $item['id'], '_awe_seo_description' ),
+					'desc'      => (string) get_post_meta( $item['id'], '_awe_seo_description', true ),
+				];
+
 				$changed = false;
 				if ( '' !== $item['seo_title'] ) {
 					update_post_meta( $item['id'], '_awe_seo_title', $item['seo_title'] );
@@ -515,19 +585,219 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 					continue;
 				}
 
-				update_post_meta( $item['id'], '_wp_attachment_image_alt', $item['alt_text'] );
-				$updated_images++;
+				$previous['images'][] = [
+					'id'             => (int) $item['id'],
+					'had_alt'        => metadata_exists( 'post', $item['id'], '_wp_attachment_image_alt' ),
+					'alt'            => (string) get_post_meta( $item['id'], '_wp_attachment_image_alt', true ),
+					'had_decorative' => metadata_exists( 'post', $item['id'], '_awe_seo_decorative' ),
+					'decorative'     => (string) get_post_meta( $item['id'], '_awe_seo_decorative', true ),
+				];
+
+				if ( ! empty( $item['decorative'] ) ) {
+					update_post_meta( $item['id'], '_awe_seo_decorative', '1' );
+					update_post_meta( $item['id'], '_wp_attachment_image_alt', '' );
+					$updated_decorative++;
+				} else {
+					delete_post_meta( $item['id'], '_awe_seo_decorative' );
+					update_post_meta( $item['id'], '_wp_attachment_image_alt', $item['alt_text'] );
+					$updated_images++;
+				}
 			}
 
-			wp_send_json_success(
-				[
-					'updated_settings' => $updated_settings,
-					'updated_posts'    => $updated_posts,
-					'updated_images'   => $updated_images,
-					'skipped'          => $skipped,
-					'health'           => self::compute_health_score(),
-				]
-			);
+			$batch_id = '';
+			if ( $updated_settings + $updated_posts + $updated_images + $updated_decorative > 0 ) {
+				$rand_num = wp_rand( 1000, 9999 );
+				$batch_id = strtolower( 'batch_' . gmdate( 'Ymd_His' ) . '_' . $rand_num );
+
+				$snapshot = [
+					'id'             => $batch_id,
+					'created_at'     => gmdate( 'Y-m-d H:i:s' ) . ' UTC',
+					'rolled_back'    => false,
+					'rolled_back_at' => '',
+					'summary'        => [
+						'settings'   => $updated_settings,
+						'posts'      => $updated_posts,
+						'images'     => $updated_images,
+						'decorative' => $updated_decorative,
+					],
+					'previous'       => $previous,
+				];
+
+				$opt_name = self::get_history_option_name();
+				$history  = get_option( $opt_name, [] );
+				if ( ! is_array( $history ) ) {
+					$history = [];
+				}
+				array_unshift( $history, $snapshot );
+				$history = array_slice( $history, 0, self::MAX_BATCH_HISTORY );
+				update_option( $opt_name, $history, 'no' );
+			}
+
+			return [
+				'batch_id'           => $batch_id,
+				'updated_settings'   => $updated_settings,
+				'updated_posts'      => $updated_posts,
+				'updated_images'     => $updated_images,
+				'updated_decorative' => $updated_decorative,
+				'skipped'            => $skipped,
+				'health'             => self::compute_health_score(),
+				'batch_history'      => self::get_batch_history_summaries(),
+			];
+		}
+
+		/**
+		 * Restore SEO settings, post meta, and image alt/decorative flags from a saved batch snapshot.
+		 *
+		 * @param string $batch_id Saved batch identifier.
+		 * @return array|WP_Error
+		 */
+		public static function rollback_batch( $batch_id ) {
+			$batch_id = sanitize_key( (string) $batch_id );
+			if ( '' === $batch_id ) {
+				return new WP_Error( 'invalid_batch_id', __( 'Invalid batch ID.', 'awe-seo' ) );
+			}
+
+			$opt_name = self::get_history_option_name();
+			$history  = get_option( $opt_name, [] );
+			if ( ! is_array( $history ) ) {
+				return new WP_Error( 'batch_not_found', __( 'Batch snapshot not found.', 'awe-seo' ) );
+			}
+
+			$found_idx = null;
+			foreach ( $history as $idx => $entry ) {
+				if ( is_array( $entry ) && isset( $entry['id'] ) && sanitize_key( (string) $entry['id'] ) === $batch_id ) {
+					$found_idx = $idx;
+					break;
+				}
+			}
+
+			if ( null === $found_idx ) {
+				return new WP_Error( 'batch_not_found', __( 'Batch snapshot not found.', 'awe-seo' ) );
+			}
+
+			if ( ! empty( $history[ $found_idx ]['rolled_back'] ) ) {
+				return new WP_Error( 'already_rolled_back', __( 'This batch has already been rolled back.', 'awe-seo' ) );
+			}
+
+			$prev              = isset( $history[ $found_idx ]['previous'] ) && is_array( $history[ $found_idx ]['previous'] ) ? $history[ $found_idx ]['previous'] : [];
+			$restored_settings = 0;
+			$restored_posts    = 0;
+			$restored_images   = 0;
+			$skipped           = 0;
+
+			if ( isset( $prev['site_settings'] ) && is_array( $prev['site_settings'] ) ) {
+				update_option( AWE_SEO_OPTION, $prev['site_settings'] );
+				AWE_SEO::flush_cache();
+				$restored_settings = 1;
+			}
+
+			if ( ! empty( $prev['posts'] ) && is_array( $prev['posts'] ) ) {
+				foreach ( $prev['posts'] as $p ) {
+					$pid = isset( $p['id'] ) ? absint( $p['id'] ) : 0;
+					if ( $pid <= 0 || ! current_user_can( 'edit_post', $pid ) ) {
+						$skipped++;
+						continue;
+					}
+
+					if ( ! empty( $p['had_title'] ) ) {
+						update_post_meta( $pid, '_awe_seo_title', (string) ( $p['title'] ?? '' ) );
+					} else {
+						delete_post_meta( $pid, '_awe_seo_title' );
+					}
+
+					if ( ! empty( $p['had_desc'] ) ) {
+						update_post_meta( $pid, '_awe_seo_description', (string) ( $p['desc'] ?? '' ) );
+					} else {
+						delete_post_meta( $pid, '_awe_seo_description' );
+					}
+
+					$restored_posts++;
+				}
+			}
+
+			if ( ! empty( $prev['images'] ) && is_array( $prev['images'] ) ) {
+				foreach ( $prev['images'] as $img ) {
+					$iid = isset( $img['id'] ) ? absint( $img['id'] ) : 0;
+					if ( $iid <= 0 || ! current_user_can( 'edit_post', $iid ) ) {
+						$skipped++;
+						continue;
+					}
+
+					if ( ! empty( $img['had_alt'] ) ) {
+						update_post_meta( $iid, '_wp_attachment_image_alt', (string) ( $img['alt'] ?? '' ) );
+					} else {
+						delete_post_meta( $iid, '_wp_attachment_image_alt' );
+					}
+
+					if ( ! empty( $img['had_decorative'] ) ) {
+						update_post_meta( $iid, '_awe_seo_decorative', (string) ( $img['decorative'] ?? '' ) );
+					} else {
+						delete_post_meta( $iid, '_awe_seo_decorative' );
+					}
+
+					$restored_images++;
+				}
+			}
+
+			$history[ $found_idx ]['rolled_back']    = true;
+			$history[ $found_idx ]['rolled_back_at'] = gmdate( 'Y-m-d H:i:s' ) . ' UTC';
+			update_option( $opt_name, $history, 'no' );
+
+			return [
+				'batch_id'          => $batch_id,
+				'restored_settings' => $restored_settings,
+				'restored_posts'    => $restored_posts,
+				'restored_images'   => $restored_images,
+				'skipped'           => $skipped,
+				'health'            => self::compute_health_score(),
+				'batch_history'     => self::get_batch_history_summaries(),
+			];
+		}
+
+		/**
+		 * Validate nonce/capability and apply AI-generated SEO metadata in bulk.
+		 *
+		 * @return void
+		 */
+		public function ajax_apply() {
+			check_ajax_referer( 'awe_seo_ai_nonce', 'nonce' );
+
+			if ( ! current_user_can( 'manage_options' ) ) {
+				wp_send_json_error( [ 'message' => esc_html__( 'Unauthorized access.', 'awe-seo' ) ], 403 );
+			}
+
+			$raw    = isset( $_POST['payload'] ) ? wp_unslash( (string) $_POST['payload'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$parsed = self::parse_ai_json( $raw );
+
+			if ( is_wp_error( $parsed ) ) {
+				wp_send_json_error( [ 'message' => esc_html( $parsed->get_error_message() ) ], 400 );
+			}
+
+			wp_send_json_success( self::apply_batch( $parsed ) );
+		}
+
+		/**
+		 * AJAX endpoint to roll back a saved AI Auto-SEO batch snapshot.
+		 *
+		 * @return void
+		 */
+		public function ajax_rollback_batch() {
+			check_ajax_referer( 'awe_seo_ai_nonce', 'nonce' );
+
+			if ( ! current_user_can( 'manage_options' ) ) {
+				wp_send_json_error( [ 'message' => esc_html__( 'Unauthorized access.', 'awe-seo' ) ], 403 );
+			}
+
+			$batch_id = isset( $_POST['batch_id'] ) ? sanitize_key( wp_unslash( (string) $_POST['batch_id'] ) ) : '';
+			$result   = self::rollback_batch( $batch_id );
+
+			if ( is_wp_error( $result ) ) {
+				$code   = $result->get_error_code();
+				$status = ( 'batch_not_found' === $code ) ? 404 : 400;
+				wp_send_json_error( [ 'message' => esc_html( $result->get_error_message() ) ], $status );
+			}
+
+			wp_send_json_success( $result );
 		}
 
 		/**
@@ -630,21 +900,30 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 				]
 			);
 
-			$total_imgs = count( $img_ids );
-			$alt_imgs   = 0;
+			$countable_imgs  = 0;
+			$decorative_imgs = 0;
+			$alt_imgs        = 0;
 			foreach ( $img_ids as $iid ) {
+				if ( '1' === (string) get_post_meta( $iid, '_awe_seo_decorative', true ) ) {
+					$decorative_imgs++;
+					continue;
+				}
+				$countable_imgs++;
 				$alt = trim( (string) get_post_meta( $iid, '_wp_attachment_image_alt', true ) );
 				if ( self::str_len( $alt ) >= 4 && 1 !== preg_match( '/^(?:img|image|dsc|photo|page|foto|screenshot)[-_ ]*\d+$/i', $alt ) ) {
 					$alt_imgs++;
 				}
 			}
-			$alt_pts  = $total_imgs > 0 ? (int) round( ( $alt_imgs / $total_imgs ) * 15 ) : 15;
+			$alt_pts    = $countable_imgs > 0 ? (int) round( ( $alt_imgs / $countable_imgs ) * 15 ) : 15;
+			$alt_detail = $decorative_imgs > 0
+				? sprintf( __( '%1$d / %2$d informative images have descriptive alt text (%3$d decorative skipped).', 'awe-seo' ), $alt_imgs, $countable_imgs, $decorative_imgs )
+				: sprintf( __( '%1$d / %2$d images have descriptive alt text.', 'awe-seo' ), $alt_imgs, $countable_imgs );
 			$checks[] = [
 				'label'  => __( 'Media Library Alt Text Coverage', 'awe-seo' ),
 				'status' => $alt_pts >= 14 ? 'pass' : ( $alt_pts >= 8 ? 'warn' : 'fail' ),
 				'points' => $alt_pts,
 				'max'    => 15,
-				'detail' => sprintf( __( '%1$d / %2$d images have descriptive alt text.', 'awe-seo' ), $alt_imgs, $total_imgs ),
+				'detail' => $alt_detail,
 			];
 
 			// 3. Unique SEO Titles — zero freebies when pages lack custom titles (10 pts).

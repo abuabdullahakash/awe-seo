@@ -602,6 +602,76 @@
 	border-radius: 8px;
 }
 
+.awe-preview-alt-cell {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.awe-preview-alt-input {
+	width: 100%;
+	min-width: 180px;
+	box-sizing: border-box;
+}
+
+.awe-dec-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 12px;
+	color: var(--awe-muted);
+	cursor: pointer;
+}
+
+.awe-history-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.awe-history-item {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 12px;
+	padding: 12px 14px;
+	border-radius: 8px;
+	border: 1px solid var(--awe-border);
+	border-left: 3px solid var(--awe-primary);
+	background: var(--awe-surface);
+	font-size: 12.5px;
+}
+
+.awe-history-item.is-rolled {
+	border-left-color: #94a3b8;
+	opacity: 0.78;
+}
+
+.awe-history-info {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.awe-history-meta {
+	color: var(--awe-muted);
+	font-size: 12px;
+}
+
+.awe-history-rolled {
+	display: inline-flex;
+	align-items: center;
+	padding: 3px 9px;
+	border-radius: 999px;
+	background: #e2e8f0;
+	color: #334155;
+	font-size: 11px;
+	font-weight: 700;
+}
+
 /* Importer Grid */
 .awe-import-options {
 	padding: 12px 16px;

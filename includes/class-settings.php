@@ -445,7 +445,7 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 									<fieldset>
 										<label>
 											<input type="checkbox" name="<?php echo esc_attr( AWE_SEO_OPTION ); ?>[auto_image_alt]" value="1" <?php checked( $settings['auto_image_alt'], '1' ); ?> />
-											<?php esc_html_e( 'Auto Image Alt Fallback (sets clean alt from filename on upload & fills empty img alt tags on pages)', 'awe-seo' ); ?>
+											<?php esc_html_e( 'Auto Image Alt Fallback (sets clean alt from filename on upload & fills empty img alts, automatically skipping decorative images with role="presentation", role="none", or aria-hidden="true")', 'awe-seo' ); ?>
 										</label><br />
 										<label>
 											<input type="checkbox" name="<?php echo esc_attr( AWE_SEO_OPTION ); ?>[smart_desc_fallback]" value="1" <?php checked( $settings['smart_desc_fallback'], '1' ); ?> />
@@ -608,7 +608,7 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 
 								<div class="awe-ai-step">
 									<h3><?php esc_html_e( 'Step 2: Paste AI JSON Output, Preview & Apply All', 'awe-seo' ); ?></h3>
-									<textarea id="awe-ai-json-input" rows="8" class="large-text code" placeholder='{"site_settings":{"home_title":"...","home_description":"...","schema_type":"person","schema_name":"...","social_profiles":["https://..."]},"posts":[{"id":123,"seo_title":"...","seo_description":"..."}],"images":[{"id":456,"alt_text":"..."}]}'></textarea>
+									<textarea id="awe-ai-json-input" rows="8" class="large-text code" placeholder='{"site_settings":{"home_title":"...","home_description":"...","schema_type":"person","schema_name":"...","social_profiles":["https://..."]},"posts":[{"id":123,"seo_title":"...","seo_description":"..."}],"images":[{"id":456,"alt_text":"...","decorative":false}]}'></textarea>
 									<p class="awe-ai-btn-row">
 										<button type="button" class="button button-secondary" id="awe-ai-preview-btn"><?php esc_html_e( 'Preview Changes', 'awe-seo' ); ?></button>
 										<button type="button" class="button button-primary" id="awe-ai-apply-btn" disabled="disabled"><?php esc_html_e( 'Apply All Changes', 'awe-seo' ); ?></button>
@@ -632,6 +632,53 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 									<?php esc_html_e( 'Click "Run Live DOM Check" to verify your live H1 tag count, crawlable links, accessible icon links, and author sitemap exposure.', 'awe-seo' ); ?>
 								</div>
 								<ul id="awe-dom-list" class="awe-health-list is-hidden"></ul>
+							</div>
+
+							<?php
+							$batch_history = class_exists( 'AWE_SEO_AI_Assistant' )
+								? AWE_SEO_AI_Assistant::get_batch_history_summaries()
+								: [];
+							?>
+							<div class="awe-ai-card awe-history-card">
+								<div class="awe-health-head">
+									<div>
+										<h2><?php esc_html_e( 'Batch Change Log & 1-Click Rollback', 'awe-seo' ); ?></h2>
+										<p class="description"><?php esc_html_e( 'Saves a non-autoloaded snapshot before every bulk apply (last 5 batches) so you can safely undo any batch in 1 click.', 'awe-seo' ); ?></p>
+									</div>
+								</div>
+								<div id="awe-history-empty" class="awe-preview-empty <?php echo ! empty( $batch_history ) ? 'is-hidden' : ''; ?>">
+									<?php esc_html_e( 'No batch snapshots saved yet. Apply an AI Auto-SEO batch above to create your first rollback checkpoint.', 'awe-seo' ); ?>
+								</div>
+								<ul id="awe-history-list" class="awe-history-list <?php echo empty( $batch_history ) ? 'is-hidden' : ''; ?>">
+									<?php foreach ( $batch_history as $entry ) : ?>
+										<?php
+										$sum        = $entry['summary'];
+										$rolled     = ! empty( $entry['rolled_back'] );
+										$meta_parts = [
+											sprintf( __( '%d setting(s)', 'awe-seo' ), (int) $sum['settings'] ),
+											sprintf( __( '%d post(s)', 'awe-seo' ), (int) $sum['posts'] ),
+											sprintf( __( '%d image(s)', 'awe-seo' ), (int) $sum['images'] ),
+										];
+										if ( ! empty( $sum['decorative'] ) ) {
+											$meta_parts[] = sprintf( __( '%d decorative', 'awe-seo' ), (int) $sum['decorative'] );
+										}
+										?>
+										<li class="awe-history-item <?php echo $rolled ? 'is-rolled' : ''; ?>">
+											<div class="awe-history-info">
+												<strong><?php echo esc_html( $entry['created_at'] ); ?></strong>
+												<span class="awe-history-meta"><?php echo esc_html( implode( ' · ', $meta_parts ) ); ?></span>
+											</div>
+											<div class="awe-history-action">
+												<?php if ( $rolled ) : ?>
+													<span class="awe-history-rolled"><?php esc_html_e( 'Rolled Back', 'awe-seo' ); ?></span>
+												<?php else : ?>
+													<button type="button" class="button button-small awe-rollback-btn" data-batch-id="<?php echo esc_attr( $entry['id'] ); ?>"><?php esc_html_e( 'Rollback Batch', 'awe-seo' ); ?></button>
+												<?php endif; ?>
+											</div>
+										</li>
+									<?php endforeach; ?>
+								</ul>
+								<div id="awe-history-status" class="awe-ai-status is-hidden"></div>
 							</div>
 						</div>
 

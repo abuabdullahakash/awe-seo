@@ -18,6 +18,7 @@ if ( ! is_array( $awe_seo_settings ) || empty( $awe_seo_settings['delete_data_on
 
 delete_option( 'awe_seo_settings' );
 delete_option( 'awe_seo_redirects' );
+delete_option( 'awe_seo_batch_history' );
 
 $meta_keys = [
 	'_awe_seo_title',
@@ -26,6 +27,7 @@ $meta_keys = [
 	'_awe_seo_og_image',
 	'_awe_seo_noindex',
 	'_awe_seo_nofollow',
+	'_awe_seo_decorative',
 ];
 
 foreach ( $meta_keys as $meta_key ) {

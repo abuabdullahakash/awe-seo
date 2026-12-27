@@ -103,6 +103,7 @@
 
 		// Zero-API-Key AI Auto-SEO & Live Health Score Workflow.
 		var latestAuditJson = null;
+		var activePreviewPayload = null;
 
 		function renderHealthCard(health) {
 			if (!health || typeof health.score === 'undefined') {
@@ -258,10 +259,66 @@
 			URL.revokeObjectURL(url);
 		});
 
+		function renderBatchHistory(items) {
+			var $empty = $('#awe-history-empty');
+			var $list = $('#awe-history-list').empty();
+			if (!Array.isArray(items) || !items.length) {
+				$list.addClass('is-hidden');
+				$empty.removeClass('is-hidden');
+				return;
+			}
+			$.each(items, function (_, entry) {
+				var sum = entry.summary || {};
+				var rolled = !!entry.rolled_back;
+				var parts = [
+					(sum.settings || 0) + ' setting(s)',
+					(sum.posts || 0) + ' post(s)',
+					(sum.images || 0) + ' image(s)'
+				];
+				if (sum.decorative) {
+					parts.push(sum.decorative + ' decorative');
+				}
+
+				var $li = $('<li/>').addClass('awe-history-item' + (rolled ? ' is-rolled' : ''));
+				var $info = $('<div/>').addClass('awe-history-info');
+				$info.append($('<strong/>').text(String(entry.created_at || entry.id || '')));
+				$info.append($('<span/>').addClass('awe-history-meta').text(parts.join(' · ')));
+
+				var $act = $('<div/>').addClass('awe-history-action');
+				if (rolled) {
+					$act.append($('<span/>').addClass('awe-history-rolled').text('Rolled Back'));
+				} else {
+					$act.append(
+						$('<button type="button"/>')
+							.addClass('button button-small awe-rollback-btn')
+							.attr('data-batch-id', String(entry.id || ''))
+							.text('Rollback Batch')
+					);
+				}
+
+				$li.append($info, $act);
+				$list.append($li);
+			});
+			$empty.addClass('is-hidden');
+			$list.removeClass('is-hidden');
+		}
+
+		function showHistoryStatus(msg, isError) {
+			$('#awe-history-status')
+				.removeClass('is-hidden is-success is-error')
+				.addClass(isError ? 'is-error' : 'is-success')
+				.text(msg);
+		}
+
+		$('#awe-ai-json-input').on('input', function () {
+			activePreviewPayload = null;
+		});
+
 		$('#awe-ai-preview-btn').on('click', function () {
 			var parsed = parseClientAiJson($('#awe-ai-json-input').val());
 			var $wrap = $('#awe-ai-preview-wrap').empty();
 			if (parsed.error) {
+				activePreviewPayload = null;
 				$('#awe-ai-apply-btn').prop('disabled', true);
 				$wrap.addClass('is-hidden');
 				$('#awe-preview-empty').removeClass('is-hidden');
@@ -270,12 +327,23 @@
 				return;
 			}
 
+			activePreviewPayload = {
+				site_settings: parsed.siteSettings ? $.extend(true, {}, parsed.siteSettings) : null,
+				posts: $.map(parsed.posts, function (p) { return $.extend({}, p); }),
+				images: $.map(parsed.images, function (img) {
+					var copy = $.extend({}, img);
+					copy.decorative = !!copy.decorative;
+					copy.alt_text = copy.decorative ? '' : String(copy.alt_text || '');
+					return copy;
+				})
+			};
+
 			var $table = $('<table class="widefat striped"><thead><tr><th>Type</th><th>ID / Key</th><th>Title / Target</th><th>Details</th></tr></thead><tbody></tbody></table>');
 			var $tbody = $table.find('tbody');
 			var settingsCount = 0;
 
-			if (parsed.siteSettings) {
-				$.each(parsed.siteSettings, function (key, val) {
+			if (activePreviewPayload.site_settings) {
+				$.each(activePreviewPayload.site_settings, function (key, val) {
 					var displayVal = Array.isArray(val) ? val.join(', ') : String(val || '');
 					if (!displayVal) {
 						return;
@@ -290,32 +358,64 @@
 				});
 			}
 
-			$.each(parsed.posts, function (_, item) {
+			$.each(activePreviewPayload.posts, function (_, item) {
 				var $tr = $('<tr/>');
 				$tr.append($('<td/>').text('Post/CPT'));
 				$tr.append($('<td/>').text(String(item.id || '')));
-				$tr.append($('<td/>').text(String(item.seo_title || '—')));
-				$tr.append($('<td/>').text(String(item.seo_description || '—')));
+				$tr.append($('<td/>').text(String(item.seo_title || '-')));
+				$tr.append($('<td/>').text(String(item.seo_description || '-')));
 				$tbody.append($tr);
 			});
 
-			$.each(parsed.images, function (_, item) {
+			$.each(activePreviewPayload.images, function (_, item) {
 				var $tr = $('<tr/>');
+				var $editCell = $('<td/>').addClass('awe-preview-alt-cell');
+				var $input = $('<input type="text"/>')
+					.addClass('regular-text awe-preview-alt-input')
+					.attr('placeholder', item.decorative ? 'Decorative (alt="")' : 'Enter descriptive alt text...')
+					.val(item.decorative ? '' : String(item.alt_text || ''))
+					.prop('disabled', !!item.decorative);
+
+				var $toggleLabel = $('<label/>').addClass('awe-dec-toggle');
+				var $checkbox = $('<input type="checkbox"/>')
+					.addClass('awe-preview-dec-checkbox')
+					.prop('checked', !!item.decorative);
+				$toggleLabel.append($checkbox).append($('<span/>').text('Decorative (alt="")'));
+
+				$input.on('input', function () {
+					item.alt_text = String($(this).val() || '');
+					$('#awe-ai-json-input').val(JSON.stringify(activePreviewPayload, null, 2));
+				});
+
+				$checkbox.on('change', function () {
+					var isDec = $(this).is(':checked');
+					item.decorative = isDec;
+					if (isDec) {
+						item.alt_text = '';
+						$input.val('').attr('placeholder', 'Decorative (alt="")').prop('disabled', true);
+					} else {
+						$input.attr('placeholder', 'Enter descriptive alt text...').prop('disabled', false).trigger('focus');
+					}
+					$('#awe-ai-json-input').val(JSON.stringify(activePreviewPayload, null, 2));
+				});
+
+				$editCell.append($input, $toggleLabel);
+
 				$tr.append($('<td/>').text('Image Alt'));
 				$tr.append($('<td/>').text(String(item.id || '')));
-				$tr.append($('<td/>').text('—'));
-				$tr.append($('<td/>').text(String(item.alt_text || '—')));
+				$tr.append($('<td/>').text(item.decorative ? 'Skipped' : 'Editable'));
+				$tr.append($editCell);
 				$tbody.append($tr);
 			});
 
 			$('#awe-preview-empty').addClass('is-hidden');
 			$('#awe-preview-count')
 				.removeClass('is-hidden')
-				.text(settingsCount + ' setting(s) · ' + parsed.posts.length + ' post(s) · ' + parsed.images.length + ' image(s)');
+				.text(settingsCount + ' setting(s) · ' + activePreviewPayload.posts.length + ' post(s) · ' + activePreviewPayload.images.length + ' image(s)');
 
 			$wrap.append($table).removeClass('is-hidden');
 			$('#awe-ai-apply-btn').prop('disabled', false);
-			showAiStatus('Preview ready on the right panel: ' + settingsCount + ' global setting(s), ' + parsed.posts.length + ' post(s), and ' + parsed.images.length + ' image(s). Click "Apply All Changes" to save.', false);
+			showAiStatus('Preview ready on the right panel: ' + settingsCount + ' global setting(s), ' + activePreviewPayload.posts.length + ' post(s), and ' + activePreviewPayload.images.length + ' image(s). Edit any image alt text inline or mark it decorative, then click "Apply All Changes".', false);
 
 			if (window.innerWidth < 1200) {
 				var $card = $('.awe-preview-card');
@@ -329,7 +429,9 @@
 			if (!window.aweSeoAdmin || !aweSeoAdmin.ajaxUrl) {
 				return;
 			}
-			var raw = $('#awe-ai-json-input').val() || '';
+			var raw = activePreviewPayload
+				? JSON.stringify(activePreviewPayload)
+				: ($('#awe-ai-json-input').val() || '');
 			var $btn = $(this);
 			$btn.prop('disabled', true);
 
@@ -342,9 +444,14 @@
 					if (res.data.health) {
 						renderHealthCard(res.data.health);
 					}
+					if (Array.isArray(res.data.batch_history)) {
+						renderBatchHistory(res.data.batch_history);
+					}
+					var decNote = res.data.updated_decorative ? ', ' + res.data.updated_decorative + ' marked decorative' : '';
+					var skipNote = res.data.skipped ? ' (Skipped: ' + res.data.skipped + ')' : '';
 					showAiStatus(
-						'Saved! Updated ' + (res.data.updated_settings || 0) + ' global setting(s), ' + (res.data.updated_posts || 0) + ' post(s)/CPT(s), and ' + (res.data.updated_images || 0) + ' image alt(s).' +
-						(res.data.skipped ? ' (Skipped: ' + res.data.skipped + ')' : ''),
+						'Saved! Updated ' + (res.data.updated_settings || 0) + ' global setting(s), ' + (res.data.updated_posts || 0) + ' post(s)/CPT(s), and ' + (res.data.updated_images || 0) + ' image alt(s)' +
+						decNote + '.' + skipNote + ' Rollback snapshot recorded.',
 						false
 					);
 				} else {
@@ -356,6 +463,50 @@
 				var msg = (xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message) || 'Apply request failed.';
 				showAiStatus(msg, true);
 				$btn.prop('disabled', false);
+			});
+		});
+
+		$(document).on('click', '.awe-rollback-btn', function () {
+			if (!window.aweSeoAdmin || !aweSeoAdmin.ajaxUrl) {
+				return;
+			}
+			if (!window.confirm('Restore previous SEO titles, descriptions, alt text, and settings from before this batch?')) {
+				return;
+			}
+			var $btn = $(this);
+			var batchId = $btn.attr('data-batch-id') || '';
+			if (!batchId) {
+				return;
+			}
+			$btn.prop('disabled', true).text('Restoring...');
+
+			$.post(aweSeoAdmin.ajaxUrl, {
+				action: 'awe_seo_rollback_batch',
+				nonce: aweSeoAdmin.aiNonce,
+				batch_id: batchId
+			}).done(function (res) {
+				if (res && res.success && res.data) {
+					if (res.data.health) {
+						renderHealthCard(res.data.health);
+					}
+					if (Array.isArray(res.data.batch_history)) {
+						renderBatchHistory(res.data.batch_history);
+					}
+					var skipNote = res.data.skipped ? ' (Skipped: ' + res.data.skipped + ')' : '';
+					showHistoryStatus(
+						'Rolled back! Restored ' + (res.data.restored_settings ? 'global settings, ' : '') +
+						(res.data.restored_posts || 0) + ' post(s) and ' + (res.data.restored_images || 0) + ' image(s).' + skipNote,
+						false
+					);
+				} else {
+					var msg = (res && res.data && res.data.message) || 'Rollback failed.';
+					showHistoryStatus(msg, true);
+					$btn.prop('disabled', false).text('Rollback Batch');
+				}
+			}).fail(function (xhr) {
+				var msg = (xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message) || 'Rollback request failed.';
+				showHistoryStatus(msg, true);
+				$btn.prop('disabled', false).text('Rollback Batch');
 			});
 		});
 
