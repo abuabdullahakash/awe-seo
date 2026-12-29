@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AWE SEO
  * Description:       Zero-bloat WordPress technical SEO plugin with meta tags, Open Graph, JSON-LD Schema, XML sitemap hygiene, redirects, and live SEO audits.
- * Version:           1.5.0
+ * Version:           1.6.0
  * Requires at least: 5.8
  * Tested up to:      7.2
  * Requires PHP:      7.4
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AWE_SEO_VERSION', '1.5.0' );
+define( 'AWE_SEO_VERSION', '1.6.0' );
 define( 'AWE_SEO_FILE', __FILE__ );
 define( 'AWE_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AWE_SEO_URL', plugin_dir_url( __FILE__ ) );

@@ -310,65 +310,221 @@
 				.text(msg);
 		}
 
-		$('#awe-ai-json-input').on('input', function () {
-			activePreviewPayload = null;
-		});
+		function countApprovedItems() {
+			if (!activePreviewPayload) {
+				return 0;
+			}
+			var total = 0;
+			if (Array.isArray(activePreviewPayload.site_settings_rows)) {
+				$.each(activePreviewPayload.site_settings_rows, function (_, r) {
+					if (r._approved) {
+						total++;
+					}
+				});
+			}
+			$.each(activePreviewPayload.posts || [], function (_, p) {
+				if (p._approved) {
+					total++;
+				}
+			});
+			$.each(activePreviewPayload.images || [], function (_, img) {
+				if (img._approved) {
+					total++;
+				}
+			});
+			return total;
+		}
 
-		$('#awe-ai-preview-btn').on('click', function () {
-			var parsed = parseClientAiJson($('#awe-ai-json-input').val());
-			var $wrap = $('#awe-ai-preview-wrap').empty();
-			if (parsed.error) {
-				activePreviewPayload = null;
-				$('#awe-ai-apply-btn').prop('disabled', true);
-				$wrap.addClass('is-hidden');
-				$('#awe-preview-empty').removeClass('is-hidden');
-				$('#awe-preview-count').addClass('is-hidden').text('');
-				showAiStatus(parsed.error, true);
+		function updateApplyButtonLabel() {
+			var $btn = $('#awe-ai-apply-btn');
+			if (!activePreviewPayload) {
+				$btn.text('Apply All Changes').prop('disabled', true);
 				return;
 			}
+			var approvedCount = countApprovedItems();
+			$btn.text('Apply Approved Changes (' + approvedCount + ')').prop('disabled', approvedCount === 0);
+		}
 
-			activePreviewPayload = {
-				site_settings: parsed.siteSettings ? $.extend(true, {}, parsed.siteSettings) : null,
-				posts: $.map(parsed.posts, function (p) { return $.extend({}, p); }),
-				images: $.map(parsed.images, function (img) {
-					var copy = $.extend({}, img);
-					copy.decorative = !!copy.decorative;
-					copy.alt_text = copy.decorative ? '' : String(copy.alt_text || '');
-					return copy;
-				})
+		function buildApprovedPayload() {
+			if (!activePreviewPayload) {
+				return null;
+			}
+			var out = {
+				posts: [],
+				images: []
 			};
+			var ss = {};
+			var hasSs = false;
+			$.each(activePreviewPayload.site_settings_rows || [], function (_, r) {
+				if (!r._approved) {
+					return;
+				}
+				ss[r.key] = r.value;
+				hasSs = true;
+			});
+			if (hasSs) {
+				out.site_settings = ss;
+			}
+			$.each(activePreviewPayload.posts || [], function (_, p) {
+				if (!p._approved) {
+					return;
+				}
+				out.posts.push({
+					id: p.id,
+					seo_title: p.seo_title,
+					seo_description: p.seo_description
+				});
+			});
+			$.each(activePreviewPayload.images || [], function (_, img) {
+				if (!img._approved) {
+					return;
+				}
+				out.images.push({
+					id: img.id,
+					alt_text: img.decorative ? '' : img.alt_text,
+					decorative: !!img.decorative
+				});
+			});
+			return out;
+		}
 
-			var $table = $('<table class="widefat striped"><thead><tr><th>Type</th><th>ID / Key</th><th>Title / Target</th><th>Details</th></tr></thead><tbody></tbody></table>');
-			var $tbody = $table.find('tbody');
-			var settingsCount = 0;
+		function renderPreviewDiffTable(parsed, diff) {
+			var $wrap = $('#awe-ai-preview-wrap').empty();
+			diff = diff || { site_settings: {}, posts: {}, images: {} };
 
-			if (activePreviewPayload.site_settings) {
-				$.each(activePreviewPayload.site_settings, function (key, val) {
+			var ssRows = [];
+			if (parsed.siteSettings) {
+				$.each(parsed.siteSettings, function (key, val) {
 					var displayVal = Array.isArray(val) ? val.join(', ') : String(val || '');
 					if (!displayVal) {
 						return;
 					}
-					settingsCount++;
-					var $tr = $('<tr/>');
-					$tr.append($('<td/>').text('Site Setting'));
-					$tr.append($('<td/>').text(String(key)));
-					$tr.append($('<td/>').text('Global SEO'));
-					$tr.append($('<td/>').text(displayVal));
-					$tbody.append($tr);
+					ssRows.push({
+						key: String(key),
+						value: val,
+						display: displayVal,
+						_approved: true
+					});
 				});
 			}
 
+			activePreviewPayload = {
+				site_settings_rows: ssRows,
+				posts: $.map(parsed.posts, function (p) {
+					return {
+						id: p.id,
+						seo_title: String(p.seo_title || ''),
+						seo_description: String(p.seo_description || ''),
+						_approved: true
+					};
+				}),
+				images: $.map(parsed.images, function (img) {
+					var isDec = !!img.decorative;
+					return {
+						id: img.id,
+						alt_text: isDec ? '' : String(img.alt_text || ''),
+						decorative: isDec,
+						_approved: true
+					};
+				})
+			};
+
+			var $table = $('<table class="widefat striped awe-preview-table"><thead><tr><th style="width:34px;"><input type="checkbox" id="awe-preview-select-all" checked="checked" aria-label="Approve all rows" /></th><th>Item</th><th>Before (Current)</th><th>After (Editable)</th></tr></thead><tbody></tbody></table>');
+			var $tbody = $table.find('tbody');
+
+			function syncSelectAll() {
+				var $boxes = $tbody.find('.awe-row-approve');
+				var checkedCount = $boxes.filter(':checked').length;
+				$table.find('#awe-preview-select-all').prop('checked', $boxes.length > 0 && checkedCount === $boxes.length);
+			}
+
+			function makeRowCheckbox(record, $tr) {
+				var $cb = $('<input type="checkbox" class="awe-row-approve" />').prop('checked', !!record._approved);
+				$cb.on('change', function () {
+					record._approved = $(this).is(':checked');
+					$tr.toggleClass('is-skipped', !record._approved);
+					syncSelectAll();
+					updateApplyButtonLabel();
+				});
+				return $('<td/>').append($cb);
+			}
+
+			$.each(activePreviewPayload.site_settings_rows, function (_, row) {
+				var $tr = $('<tr class="awe-preview-row"/>');
+				var curVal = (diff.site_settings && diff.site_settings[row.key]) ? String(diff.site_settings[row.key]) : '';
+				var $itemCell = $('<td/>').append(
+					$('<strong/>').text('Site Setting'),
+					$('<div class="awe-preview-sub"/>').text(row.key)
+				);
+				var $beforeCell = $('<td class="awe-diff-before"/>').append(
+					$('<span class="awe-diff-source"/>').text(curVal ? 'AWE SEO' : 'Empty'),
+					$('<div class="awe-diff-text"/>').text(curVal || 'Not set')
+				);
+				var $afterCell = $('<td/>').text(row.display);
+
+				$tr.append(makeRowCheckbox(row, $tr), $itemCell, $beforeCell, $afterCell);
+				$tbody.append($tr);
+			});
+
 			$.each(activePreviewPayload.posts, function (_, item) {
-				var $tr = $('<tr/>');
-				$tr.append($('<td/>').text('Post/CPT'));
-				$tr.append($('<td/>').text(String(item.id || '')));
-				$tr.append($('<td/>').text(String(item.seo_title || '-')));
-				$tr.append($('<td/>').text(String(item.seo_description || '-')));
+				var $tr = $('<tr class="awe-preview-row"/>');
+				var info = (diff.posts && diff.posts[String(item.id)]) || {};
+				var srcLabel = info.source && info.source !== 'None' ? String(info.source) : 'Empty';
+				var curTitle = String(info.current_title || '');
+				var curDesc = String(info.current_desc || '');
+
+				var $itemCell = $('<td/>').append(
+					$('<strong/>').text('Post #' + String(item.id)),
+					$('<div class="awe-preview-sub"/>').text(String(info.post_title || ''))
+				);
+
+				var $beforeCell = $('<td class="awe-diff-before"/>').append(
+					$('<span class="awe-diff-source' + (srcLabel === 'Yoast SEO' || srcLabel === 'Rank Math' || srcLabel === 'AIOSEO' ? ' is-external' : '') + '"/>').text(srcLabel),
+					$('<div class="awe-diff-line"/>').append($('<span class="awe-diff-k"/>').text('T: '), document.createTextNode(curTitle || 'Empty')),
+					$('<div class="awe-diff-line"/>').append($('<span class="awe-diff-k"/>').text('D: '), document.createTextNode(curDesc || 'Empty'))
+				);
+
+				var $titleInput = $('<input type="text" class="regular-text awe-preview-title-input" />').val(item.seo_title);
+				var $titleCnt = $('<span class="awe-preview-len"/>').text(item.seo_title.length + ' chars');
+				var $descInput = $('<textarea rows="2" class="regular-text awe-preview-desc-input"></textarea>').val(item.seo_description);
+				var $descCnt = $('<span class="awe-preview-len"/>').text(item.seo_description.length + ' chars');
+
+				$titleInput.on('input', function () {
+					item.seo_title = String($(this).val() || '');
+					$titleCnt.text(item.seo_title.length + ' chars');
+				});
+				$descInput.on('input', function () {
+					item.seo_description = String($(this).val() || '');
+					$descCnt.text(item.seo_description.length + ' chars');
+				});
+
+				var $afterCell = $('<td class="awe-preview-post-cell"/>').append(
+					$('<div class="awe-preview-field-head"/>').append($('<span/>').text('Title'), $titleCnt),
+					$titleInput,
+					$('<div class="awe-preview-field-head"/>').append($('<span/>').text('Description'), $descCnt),
+					$descInput
+				);
+
+				$tr.append(makeRowCheckbox(item, $tr), $itemCell, $beforeCell, $afterCell);
 				$tbody.append($tr);
 			});
 
 			$.each(activePreviewPayload.images, function (_, item) {
-				var $tr = $('<tr/>');
+				var $tr = $('<tr class="awe-preview-row"/>');
+				var info = (diff.images && diff.images[String(item.id)]) || {};
+				var curAlt = String(info.current_alt || '');
+				var curDec = !!info.current_decorative;
+
+				var $itemCell = $('<td/>').append(
+					$('<strong/>').text('Image #' + String(item.id)),
+					$('<div class="awe-preview-sub"/>').text(String(info.filename || ''))
+				);
+
+				var $beforeCell = $('<td class="awe-diff-before"/>').append(
+					$('<span class="awe-diff-source"/>').text(curDec ? 'Decorative' : (curAlt ? 'Current Alt' : 'Empty')),
+					$('<div class="awe-diff-text"/>').text(curDec ? 'alt="" (ignored)' : (curAlt || 'No alt text'))
+				);
+
 				var $editCell = $('<td/>').addClass('awe-preview-alt-cell');
 				var $input = $('<input type="text"/>')
 					.addClass('regular-text awe-preview-alt-input')
@@ -384,7 +540,6 @@
 
 				$input.on('input', function () {
 					item.alt_text = String($(this).val() || '');
-					$('#awe-ai-json-input').val(JSON.stringify(activePreviewPayload, null, 2));
 				});
 
 				$checkbox.on('change', function () {
@@ -396,26 +551,31 @@
 					} else {
 						$input.attr('placeholder', 'Enter descriptive alt text...').prop('disabled', false).trigger('focus');
 					}
-					$('#awe-ai-json-input').val(JSON.stringify(activePreviewPayload, null, 2));
 				});
 
 				$editCell.append($input, $toggleLabel);
-
-				$tr.append($('<td/>').text('Image Alt'));
-				$tr.append($('<td/>').text(String(item.id || '')));
-				$tr.append($('<td/>').text(item.decorative ? 'Skipped' : 'Editable'));
-				$tr.append($editCell);
+				$tr.append(makeRowCheckbox(item, $tr), $itemCell, $beforeCell, $editCell);
 				$tbody.append($tr);
+			});
+
+			$table.find('#awe-preview-select-all').on('change', function () {
+				var checked = $(this).is(':checked');
+				$.each(activePreviewPayload.site_settings_rows, function (_, r) { r._approved = checked; });
+				$.each(activePreviewPayload.posts, function (_, p) { p._approved = checked; });
+				$.each(activePreviewPayload.images, function (_, img) { img._approved = checked; });
+				$tbody.find('.awe-row-approve').prop('checked', checked);
+				$tbody.find('.awe-preview-row').toggleClass('is-skipped', !checked);
+				updateApplyButtonLabel();
 			});
 
 			$('#awe-preview-empty').addClass('is-hidden');
 			$('#awe-preview-count')
 				.removeClass('is-hidden')
-				.text(settingsCount + ' setting(s) · ' + activePreviewPayload.posts.length + ' post(s) · ' + activePreviewPayload.images.length + ' image(s)');
+				.text(ssRows.length + ' setting(s) · ' + activePreviewPayload.posts.length + ' post(s) · ' + activePreviewPayload.images.length + ' image(s)');
 
 			$wrap.append($table).removeClass('is-hidden');
-			$('#awe-ai-apply-btn').prop('disabled', false);
-			showAiStatus('Preview ready on the right panel: ' + settingsCount + ' global setting(s), ' + activePreviewPayload.posts.length + ' post(s), and ' + activePreviewPayload.images.length + ' image(s). Edit any image alt text inline or mark it decorative, then click "Apply All Changes".', false);
+			updateApplyButtonLabel();
+			showAiStatus('Before vs. After preview ready: ' + ssRows.length + ' setting(s), ' + activePreviewPayload.posts.length + ' post(s), and ' + activePreviewPayload.images.length + ' image(s). Edit inline or uncheck any row to skip it before applying.', false);
 
 			if (window.innerWidth < 1200) {
 				var $card = $('.awe-preview-card');
@@ -423,15 +583,57 @@
 					$('html, body').animate({ scrollTop: $card.offset().top - 42 }, 250);
 				}
 			}
+		}
+
+		$('#awe-ai-json-input').on('input', function () {
+			activePreviewPayload = null;
+			updateApplyButtonLabel();
+		});
+
+		$('#awe-ai-preview-btn').on('click', function () {
+			var rawInput = $('#awe-ai-json-input').val() || '';
+			var parsed = parseClientAiJson(rawInput);
+			var $wrap = $('#awe-ai-preview-wrap').empty();
+			if (parsed.error) {
+				activePreviewPayload = null;
+				updateApplyButtonLabel();
+				$wrap.addClass('is-hidden');
+				$('#awe-preview-empty').removeClass('is-hidden');
+				$('#awe-preview-count').addClass('is-hidden').text('');
+				showAiStatus(parsed.error, true);
+				return;
+			}
+
+			var $btn = $(this);
+			var origText = $btn.text();
+			if (window.aweSeoAdmin && aweSeoAdmin.ajaxUrl) {
+				$btn.prop('disabled', true).text('Loading Diff...');
+				$.post(aweSeoAdmin.ajaxUrl, {
+					action: 'awe_seo_ai_preview_diff',
+					nonce: aweSeoAdmin.aiNonce,
+					payload: rawInput
+				}).done(function (res) {
+					var diff = (res && res.success && res.data) ? res.data : {};
+					renderPreviewDiffTable(parsed, diff);
+				}).fail(function () {
+					renderPreviewDiffTable(parsed, {});
+				}).always(function () {
+					$btn.prop('disabled', false).text(origText);
+				});
+			} else {
+				renderPreviewDiffTable(parsed, {});
+			}
 		});
 
 		$('#awe-ai-apply-btn').on('click', function () {
 			if (!window.aweSeoAdmin || !aweSeoAdmin.ajaxUrl) {
 				return;
 			}
-			var raw = activePreviewPayload
-				? JSON.stringify(activePreviewPayload)
-				: ($('#awe-ai-json-input').val() || '');
+			var approved = buildApprovedPayload();
+			if (!approved) {
+				return;
+			}
+			var raw = JSON.stringify(approved);
 			var $btn = $(this);
 			$btn.prop('disabled', true);
 
@@ -457,12 +659,126 @@
 				} else {
 					var msg = (res && res.data && res.data.message) || 'Apply failed.';
 					showAiStatus(msg, true);
-					$btn.prop('disabled', false);
+					updateApplyButtonLabel();
 				}
 			}).fail(function (xhr) {
 				var msg = (xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message) || 'Apply request failed.';
 				showAiStatus(msg, true);
-				$btn.prop('disabled', false);
+				updateApplyButtonLabel();
+			});
+		});
+
+		// On-Demand Deep Site Audit (Fast Duplicate Check, Orphan Pages, WooCommerce Overlaps).
+		function renderDeepAudit(data) {
+			var $results = $('#awe-deep-results').empty();
+			var dup = (data && data.duplicates) || { scanned_titled: 0, duplicate_count: 0, groups: [] };
+			var orp = (data && data.orphans) || { scanned_posts: 0, capped: false, orphan_count: 0, orphans: [], note: '' };
+			var wc = (data && data.wc_overlaps) || { active: false, overlap_count: 0, overlaps: [] };
+
+			var issueTotal = (dup.duplicate_count || 0) + (orp.orphan_count || 0) + (wc.active ? (wc.overlap_count || 0) : 0);
+			$('#awe-deep-pill')
+				.removeClass('is-hidden')
+				.text(issueTotal === 0 ? '0 Deep Issues' : issueTotal + ' Item(s) to Review');
+
+			// 1. Duplicates block.
+			var $dupSec = $('<div class="awe-deep-section"/>');
+			$dupSec.append(
+				$('<div class="awe-deep-head"/>').append(
+					$('<strong/>').text('Duplicate SEO Titles (' + (dup.scanned_titled || 0) + ' titled posts/products scanned)'),
+					$('<span class="awe-health-pts"/>').text((dup.duplicate_count || 0) === 0 ? 'Pass' : dup.duplicate_count + ' Duplicate(s)')
+				)
+			);
+			if (Array.isArray(dup.groups) && dup.groups.length) {
+				var $dul = $('<ul class="awe-deep-list"/>');
+				$.each(dup.groups, function (_, g) {
+					$dul.append($('<li/>').text('"' + g.title + '" (' + g.count + 'x, IDs: ' + (g.post_ids || []).join(', ') + ')'));
+				});
+				$dupSec.append($dul);
+			} else {
+				$dupSec.append($('<p class="awe-deep-note"/>').text('No duplicate custom SEO titles found across published items.'));
+			}
+			$results.append($dupSec);
+
+			// 2. Orphans block.
+			var $orpSec = $('<div class="awe-deep-section"/>');
+			var capText = orp.capped ? ' (first 250)' : '';
+			$orpSec.append(
+				$('<div class="awe-deep-head"/>').append(
+					$('<strong/>').text('Potential Orphan Pages (' + (orp.scanned_posts || 0) + ' scanned' + capText + ')'),
+					$('<span class="awe-health-pts"/>').text((orp.orphan_count || 0) === 0 ? 'Pass' : orp.orphan_count + ' Potential')
+				)
+			);
+			if (Array.isArray(orp.orphans) && orp.orphans.length) {
+				var $oul = $('<ul class="awe-deep-list"/>');
+				$.each(orp.orphans, function (_, o) {
+					var $li = $('<li/>');
+					var label = (o.title || '(Untitled)') + ' [' + (o.type || 'post') + ' #' + o.id + ']';
+					if (o.edit_url) {
+						$li.append($('<a/>').attr('href', o.edit_url).attr('target', '_blank').attr('rel', 'noopener noreferrer').text(label));
+					} else {
+						$li.text(label);
+					}
+					$oul.append($li);
+				});
+				$orpSec.append($oul);
+			} else {
+				$orpSec.append($('<p class="awe-deep-note"/>').text('No unlinked orphan pages detected.'));
+			}
+			if (orp.note) {
+				$orpSec.append($('<p class="awe-deep-note is-muted"/>').text(orp.note));
+			}
+			$results.append($orpSec);
+
+			// 3. WooCommerce overlaps block.
+			var $wcSec = $('<div class="awe-deep-section"/>');
+			if (!wc.active) {
+				$wcSec.append(
+					$('<div class="awe-deep-head"/>').append(
+						$('<strong/>').text('WooCommerce Category vs. Product Overlap'),
+						$('<span class="awe-health-pts"/>').text('N/A')
+					),
+					$('<p class="awe-deep-note"/>').text('WooCommerce is not active on this site.')
+				);
+			} else {
+				$wcSec.append(
+					$('<div class="awe-deep-head"/>').append(
+						$('<strong/>').text('WooCommerce Category vs. Product Exact Title Overlap (Informational)'),
+						$('<span class="awe-health-pts"/>').text((wc.overlap_count || 0) === 0 ? '0 Overlaps' : wc.overlap_count + ' Exact Match(es)')
+					)
+				);
+				if (Array.isArray(wc.overlaps) && wc.overlaps.length) {
+					var $wul = $('<ul class="awe-deep-list"/>');
+					$.each(wc.overlaps, function (_, w) {
+						$wul.append($('<li/>').text('Category "' + w.category_name + '" matches Product #' + w.product_id + ' ("' + w.product_title + '")'));
+					});
+					$wcSec.append($wul);
+				} else {
+					$wcSec.append($('<p class="awe-deep-note"/>').text('No exact category-vs-product title overlaps detected.'));
+				}
+			}
+			$results.append($wcSec);
+
+			$('#awe-deep-empty').addClass('is-hidden');
+			$results.removeClass('is-hidden');
+		}
+
+		$('#awe-deep-audit-btn').on('click', function () {
+			if (!window.aweSeoAdmin || !aweSeoAdmin.ajaxUrl) {
+				return;
+			}
+			var $btn = $(this);
+			var origText = $btn.text();
+			$btn.prop('disabled', true).text('Scanning...');
+
+			$.post(aweSeoAdmin.ajaxUrl, {
+				action: 'awe_seo_deep_audit',
+				nonce: aweSeoAdmin.aiNonce
+			}).done(function (res) {
+				if (res && res.success && res.data) {
+					renderDeepAudit(res.data);
+				}
+			}).always(function () {
+				$btn.prop('disabled', false).text(origText);
 			});
 		});
 

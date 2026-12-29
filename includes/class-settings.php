@@ -634,6 +634,23 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 								<ul id="awe-dom-list" class="awe-health-list is-hidden"></ul>
 							</div>
 
+							<div class="awe-ai-card awe-deep-card">
+								<div class="awe-health-head">
+									<div>
+										<h2><?php esc_html_e( 'Deep Site Audit: Orphans, Duplicates & WooCommerce', 'awe-seo' ); ?></h2>
+										<p class="description"><?php esc_html_e( 'On-demand admin check (0 KB frontend load): scans up to 2,000 published posts for duplicate SEO titles, checks potential orphan pages across content, menus, and Elementor templates, and flags exact WooCommerce category-vs-product title overlaps.', 'awe-seo' ); ?></p>
+									</div>
+									<div class="awe-health-actions">
+										<span id="awe-deep-pill" class="awe-preview-count is-hidden"></span>
+										<button type="button" class="button button-secondary" id="awe-deep-audit-btn"><?php esc_html_e( 'Run Deep Site Audit', 'awe-seo' ); ?></button>
+									</div>
+								</div>
+								<div id="awe-deep-empty" class="awe-preview-empty">
+									<?php esc_html_e( 'Click "Run Deep Site Audit" to inspect duplicate titles (up to 2,000 posts), potential orphan pages (0 incoming internal links), and WooCommerce category-vs-product title overlap.', 'awe-seo' ); ?>
+								</div>
+								<div id="awe-deep-results" class="awe-deep-results is-hidden"></div>
+							</div>
+
 							<?php
 							$batch_history = class_exists( 'AWE_SEO_AI_Assistant' )
 								? AWE_SEO_AI_Assistant::get_batch_history_summaries()
@@ -723,7 +740,7 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 									<span id="awe-preview-count" class="awe-preview-count is-hidden"></span>
 								</div>
 								<div id="awe-preview-empty" class="awe-preview-empty">
-									<?php esc_html_e( 'Paste your AI-generated JSON on the left and click "Preview Changes" to inspect every SEO title, meta description, and image alt update before saving.', 'awe-seo' ); ?>
+									<?php esc_html_e( 'Paste your AI-generated JSON on the left and click "Preview Changes" to compare Before vs. After (including Yoast/Rank Math/AIOSEO values), edit titles/descriptions/alts inline, and approve or skip individual rows before saving.', 'awe-seo' ); ?>
 								</div>
 								<div id="awe-ai-preview-wrap" class="awe-ai-preview-wrap is-hidden"></div>
 							</div>

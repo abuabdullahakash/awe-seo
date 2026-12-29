@@ -4,6 +4,15 @@ All notable changes to **AWE SEO** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-29
+
+### Added
+- **Before vs. After Preview Diff (`includes/class-ai-assistant.php`, `assets/admin.js`, `assets/admin.css`):** Live Changes Preview loads current AWE SEO, Yoast SEO, Rank Math, and AIOSEO titles/descriptions (template variables resolved via `AWE_SEO_Importer::resolve_template_vars()`), global settings, and image alt/decorative states next to every proposed change.
+- **Page-by-Page Approve / Skip Checkboxes & Inline Post Editing (`assets/admin.js`, `assets/admin.css`):** Added Select All + per-row approval checkboxes across settings, posts, and images, inline title/description editing with live character counters, and filtered `Apply Approved Changes (N)` submission.
+- **Fast `$wpdb` Duplicate Title Check & On-Demand Deep Site Audit (`includes/class-ai-assistant.php`, `includes/class-settings.php`, `assets/admin.js`):** Scans up to 2,000 published posts/products for exact duplicate SEO titles via a single prepared `$wpdb` query, checks potential orphan pages across post content, Elementor templates (`elementor_library`), and WordPress navigation menus (`wp_get_nav_menus`), and reports informational exact WooCommerce `product_cat` vs. `product` title overlaps without fake cannibalization penalties.
+- **WooCommerce Variant-Aware Alt Context (`includes/class-ai-assistant.php`):** Attaches parent product title and variation attributes (color, size, material) to `product_variation` thumbnails in the AI audit prompt when WooCommerce is active.
+- **Companion Skill Update (`agent-skill/awe-seo-strategist/`):** Updated `SKILL.md`, `references/`, and `scripts/validate_awe_seo_json.py` to support `decorative: true` images, `variant_context`, orphan page hygiene, and WooCommerce title-overlap best practices.
+
 ## [1.5.0] - 2026-12-27
 
 ### Added

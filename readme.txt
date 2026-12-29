@@ -3,7 +3,7 @@ Contributors: abuabdullahakash
 Tags: seo, meta tags, schema, open graph, redirects
 Requires at least: 5.8
 Tested up to: 7.2
-Stable tag: 1.5.0
+Stable tag: 1.6.0
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -21,7 +21,8 @@ AWE SEO delivers clean technical SEO without heavy admin bloat, arbitrary keywor
 * **CPT XML Sitemap Exclusions & Virtual `robots.txt`:** Exclude any Custom Post Type from `/wp-sitemap.xml` with 1 click and safely append custom virtual `robots.txt` rules via WordPress filters (zero disk edits).
 * **Live Technical SEO Health Score (0–100):** Real verifiable 10-point site health check covering HTTPS, indexing visibility, duplicate title detection, meta coverage, Schema, and image `alt` coverage.
 * **Safe Reinstall Data Retention & Logo/Favicon Fallbacks:** Preserves all SEO settings, post meta, and 301 redirects by default if the plugin is deactivated or deleted (opt-in purge checkbox in settings), and automatically falls back to HTTPS Site Logo / 512px Site Icon for `og:image` and Schema Logo.
-* **Zero-API-Key AI Auto-SEO Bulk Engine:** Scan real posts, CPTs, and images (excluding internal builder templates) into a copy-ready prompt for any AI chat assistant, edit image alt text inline or mark decorative images (`alt=""`), preview changes side-by-side, and apply in bulk with 1 click.
+* **Zero-API-Key AI Auto-SEO Bulk Engine:** Scan real posts, CPTs, WooCommerce variation image context, and images into a copy-ready prompt for any AI chat assistant, compare Before vs. After (including Yoast, Rank Math, and AIOSEO values), edit titles/descriptions/alts inline, approve or skip rows individually, mark decorative images (`alt=""`), and apply approved changes in 1 click.
+* **On-Demand Deep Site Audit (Duplicates, Orphans & WooCommerce):** Fast prepared `$wpdb` duplicate SEO title check across up to 2,000 published posts/products, potential orphan page scan across post content, Elementor templates, and navigation menus, plus informational exact category-vs-product title overlap warnings on WooCommerce stores (0 KB frontend load).
 * **Pre-Batch Snapshot & 1-Click Rollback Log:** Automatically stores a non-autoloaded snapshot of previous SEO settings, post meta, and image alt/decorative flags before every bulk apply (last 5 batches) for instant 1-click rollback.
 * **Accessibility-Safe Decorative Image Skip:** Automatically preserves empty `alt=""` on images marked with `role="presentation"`, `role="none"`, `aria-hidden="true"`, decorative classes, or `_awe_seo_decorative`, and excludes them from alt text penalties.
 * **Auto Image `alt` & Smart Description Fallbacks:** Automatically assigns readable `alt` text from image filenames on upload, fills empty informative `<img>` `alt` tags in content, and reads safe custom meta fields when post editors are empty.
@@ -56,6 +57,12 @@ Yes. Use `Settings > AWE SEO > Import / Migrate` to non-destructively copy title
 Yes. Every bulk apply saves a non-autoloaded pre-batch snapshot (last 5 batches) with a 1-click Rollback button. You can also edit image alt text inline or mark images as decorative (`alt=""`) right inside the preview table, and AWE SEO automatically skips images with `role="presentation"`, `role="none"`, or `aria-hidden="true"`.
 
 == Changelog ==
+
+= 1.6.0 =
+* Added **Before vs. After Diff Preview** (`includes/class-ai-assistant.php`, `assets/admin.js`, `assets/admin.css`): Live Changes Preview now fetches existing AWE SEO, Yoast SEO, Rank Math, and AIOSEO titles/descriptions (with template tag resolution), current settings, and current image alt/decorative states right next to proposed values.
+* Added **Page-by-Page Approve / Skip Checkboxes & Inline Post Editing**: check/uncheck any site setting, post, or image row (with Select All) and edit post SEO titles and meta descriptions inline with live character counts before clicking `Apply Approved Changes (N)`.
+* Added **On-Demand Deep Site Audit Card** (`includes/class-ai-assistant.php`, `includes/class-settings.php`, `assets/admin.js`): runs a fast prepared `$wpdb` duplicate SEO title check across up to 2,000 published posts/products (also wired into the Health Score), detects potential orphan pages across post content, Elementor templates, and navigation menus, and flags exact WooCommerce category-vs-product title overlaps as an informational check (no fake cannibalization penalties).
+* Added **WooCommerce Variant-Aware Alt Context**: when WooCommerce is active, attaches parent product name and variation attributes (color, size, material) to `product_variation` thumbnails in the AI audit prompt.
 
 = 1.5.0 =
 * Added **Accessibility-Safe Decorative Image Skip** (`includes/class-frontend.php`, `includes/class-ai-assistant.php`): preserves empty `alt=""` on images with `role="presentation"`, `role="none"`, `aria-hidden="true"`, `data-decorative`, decorative classes, or `_awe_seo_decorative` meta, and excludes decorative images from alt-coverage scans and score penalties.
@@ -102,6 +109,9 @@ Yes. Every bulk apply saves a non-autoloaded pre-batch snapshot (last 5 batches)
 * Initial release with Settings API UI, SERP Preview Meta Box, `<head>` SEO output, JSON-LD Schema `@graph`, core XML Sitemap filtering, Auto-Conflict Guard, and 301 Redirect Manager.
 
 == Upgrade Notice ==
+
+= 1.6.0 =
+Adds Before vs. After preview diffs (Yoast/Rank Math/AIOSEO aware), per-row Approve/Skip checkboxes with inline post editing, fast 2,000-item duplicate title checks, on-demand orphan page & WooCommerce overlap auditing, and WooCommerce variant alt context.
 
 = 1.5.0 =
 Adds accessibility-safe decorative image skipping, inline image alt editing inside Live Changes Preview, and non-autoloaded pre-batch snapshots with 1-click rollback (last 5 batches).

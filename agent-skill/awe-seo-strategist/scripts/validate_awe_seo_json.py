@@ -235,7 +235,21 @@ def validate_images(images, audit, errors, warnings):
         if audit_image_ids is not None and iid not in audit_image_ids:
             errors.append(f"images[{idx}].id ({iid}) does not exist in audit images.")
 
+        decorative = row.get("decorative", False)
+        if "decorative" in row and not isinstance(decorative, bool):
+            errors.append(f"images[{idx}] (id={iid}) decorative must be a boolean (true/false).")
+            continue
+
         alt = row.get("alt_text")
+        if decorative is True:
+            if alt is not None and not isinstance(alt, str):
+                errors.append(f"images[{idx}] (id={iid}) alt_text must be a string.")
+            elif isinstance(alt, str) and alt.strip():
+                warnings.append(
+                    f'images[{idx}] (id={iid}) is marked decorative=true so alt_text should be empty "".'
+                )
+            continue
+
         if not isinstance(alt, str) or not alt.strip():
             errors.append(f"images[{idx}] (id={iid}) is missing a non-empty alt_text.")
             continue

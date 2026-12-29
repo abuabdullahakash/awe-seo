@@ -22,6 +22,8 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 			add_action( 'wp_ajax_awe_seo_ai_apply', [ $this, 'ajax_apply' ] );
 			add_action( 'wp_ajax_awe_seo_health_check', [ $this, 'ajax_health_check' ] );
 			add_action( 'wp_ajax_awe_seo_rollback_batch', [ $this, 'ajax_rollback_batch' ] );
+			add_action( 'wp_ajax_awe_seo_ai_preview_diff', [ $this, 'ajax_preview_diff' ] );
+			add_action( 'wp_ajax_awe_seo_deep_audit', [ $this, 'ajax_deep_audit' ] );
 		}
 
 		/**
@@ -116,6 +118,7 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 			$missing_images    = 0;
 			$decorative_images = 0;
 			$audit_images      = [];
+			$wc_var_map        = self::get_woocommerce_variation_image_map();
 
 			foreach ( $image_ids as $img_id ) {
 				$img_post = get_post( $img_id );
@@ -144,13 +147,19 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 				$filename      = '' !== $attached_file ? wp_basename( $attached_file ) : (string) $img_post->post_title;
 				$parent_title  = $img_post->post_parent > 0 ? (string) get_the_title( $img_post->post_parent ) : '';
 
-				$audit_images[] = [
+				$img_entry = [
 					'id'          => (int) $img_id,
 					'filename'    => $filename,
 					'attached_to' => $parent_title,
 					'current_alt' => $cur_alt,
 					'decorative'  => $is_decorative,
 				];
+
+				if ( isset( $wc_var_map[ $img_id ] ) && '' !== $wc_var_map[ $img_id ] ) {
+					$img_entry['variant_context'] = $wc_var_map[ $img_id ];
+				}
+
+				$audit_images[] = $img_entry;
 			}
 
 			$identity_name = '' !== trim( (string) $settings['schema_name'] )
@@ -282,6 +291,7 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 				'5. For every item in "images":',
 				'   - Preserve the exact integer "id".',
 				'   - "alt_text": 5-14 words describing the image clearly using its filename and "attached_to" post context. Do NOT start with "Image of" or "Picture of".',
+				'   - If "variant_context" is provided on a WooCommerce image, describe the actual product variant (color, size, material) instead of a generic filename.',
 				'   - For purely decorative images (spacers, dividers, ornamental icons without informational content), return {"id":456,"alt_text":"","decorative":true} so AWE SEO intentionally keeps alt="".',
 				'6. Never invent facts, prices, or claims not supported by the audit JSON.',
 				'',
@@ -801,6 +811,698 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 		}
 
 		/**
+		 * Map WooCommerce variation thumbnail IDs to compact parent title + variant attribute text.
+		 *
+		 * @param int $limit Max variations to scan.
+		 * @return array
+		 */
+		public static function get_woocommerce_variation_image_map( $limit = 300 ) {
+			if ( ! class_exists( 'WooCommerce' ) && ! ( function_exists( 'post_type_exists' ) && post_type_exists( 'product_variation' ) ) ) {
+				return [];
+			}
+
+			$var_ids = get_posts(
+				[
+					'post_type'      => 'product_variation',
+					'post_status'    => 'publish',
+					'posts_per_page' => absint( $limit ),
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+				]
+			);
+
+			if ( empty( $var_ids ) || ! is_array( $var_ids ) ) {
+				return [];
+			}
+
+			$map = [];
+			foreach ( $var_ids as $vid ) {
+				$vid      = absint( $vid );
+				$thumb_id = absint( get_post_meta( $vid, '_thumbnail_id', true ) );
+				if ( $thumb_id <= 0 || isset( $map[ $thumb_id ] ) ) {
+					continue;
+				}
+
+				$var_post     = get_post( $vid );
+				$parent_id    = ( $var_post instanceof WP_Post ) ? absint( $var_post->post_parent ) : 0;
+				$parent_title = $parent_id > 0 ? trim( (string) get_the_title( $parent_id ) ) : '';
+				$all_meta     = get_post_meta( $vid );
+				$attrs        = [];
+
+				if ( is_array( $all_meta ) ) {
+					foreach ( $all_meta as $mk => $mv ) {
+						if ( 0 !== strpos( (string) $mk, 'attribute_' ) ) {
+							continue;
+						}
+						$val = is_array( $mv ) ? (string) reset( $mv ) : (string) $mv;
+						$val = trim( str_replace( [ '-', '_' ], ' ', $val ) );
+						if ( '' === $val ) {
+							continue;
+						}
+						$label   = preg_replace( '/^attribute_(?:pa_)?/i', '', (string) $mk );
+						$label   = ucwords( str_replace( [ '-', '_' ], ' ', (string) $label ) );
+						$attrs[] = $label . ': ' . ucwords( $val );
+						if ( count( $attrs ) >= 4 ) {
+							break;
+						}
+					}
+				}
+
+				if ( empty( $attrs ) && '' === $parent_title ) {
+					continue;
+				}
+
+				$summary = '' !== $parent_title ? $parent_title : '';
+				if ( ! empty( $attrs ) ) {
+					$summary = '' !== $summary ? $summary . ' (' . implode( ', ', $attrs ) . ')' : implode( ', ', $attrs );
+				}
+
+				$map[ $thumb_id ] = self::cap_length( $summary, 140 );
+			}
+
+			return $map;
+		}
+
+		/**
+		 * Detect duplicate _awe_seo_title values efficiently across up to 2,000+ published posts/products.
+		 *
+		 * @param array $post_types Indexable post type slugs.
+		 * @param int   $limit      Max rows to inspect.
+		 * @return array
+		 */
+		public static function find_duplicate_titles( $post_types, $limit = 2000 ) {
+			$post_types = array_values( array_filter( array_map( 'sanitize_key', (array) $post_types ) ) );
+			$limit      = max( 1, absint( $limit ) );
+
+			if ( empty( $post_types ) ) {
+				return [
+					'scanned_titled'  => 0,
+					'duplicate_count' => 0,
+					'groups'          => [],
+				];
+			}
+
+			$rows = [];
+			global $wpdb;
+
+			if ( is_object( $wpdb ) && method_exists( $wpdb, 'prepare' ) && method_exists( $wpdb, 'get_results' ) && ! empty( $wpdb->postmeta ) && ! empty( $wpdb->posts ) ) {
+				$placeholders = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
+				$args         = array_merge( $post_types, [ $limit ] );
+				$sql          = $wpdb->prepare(
+					"SELECT pm.post_id, pm.meta_value FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE p.post_status = 'publish' AND p.post_type IN ({$placeholders}) AND pm.meta_key = '_awe_seo_title' AND pm.meta_value != '' ORDER BY pm.post_id DESC LIMIT %d",
+					...$args
+				);
+				$db_rows      = $wpdb->get_results( $sql, ARRAY_A );
+				if ( is_array( $db_rows ) ) {
+					$rows = $db_rows;
+				}
+			} else {
+				$ids = get_posts(
+					[
+						'post_type'      => $post_types,
+						'post_status'    => 'publish',
+						'posts_per_page' => $limit,
+						'fields'         => 'ids',
+						'no_found_rows'  => true,
+					]
+				);
+				if ( is_array( $ids ) ) {
+					foreach ( $ids as $pid ) {
+						$val = trim( (string) get_post_meta( $pid, '_awe_seo_title', true ) );
+						if ( '' !== $val ) {
+							$rows[] = [
+								'post_id'    => (int) $pid,
+								'meta_value' => $val,
+							];
+						}
+					}
+				}
+			}
+
+			$buckets        = [];
+			$labels         = [];
+			$scanned_titled = 0;
+
+			foreach ( $rows as $row ) {
+				$pid = isset( $row['post_id'] ) ? absint( $row['post_id'] ) : 0;
+				$val = isset( $row['meta_value'] ) ? trim( (string) $row['meta_value'] ) : '';
+				if ( $pid <= 0 || '' === $val ) {
+					continue;
+				}
+				$scanned_titled++;
+				$norm = function_exists( 'mb_strtolower' ) ? mb_strtolower( $val, 'UTF-8' ) : strtolower( $val );
+				if ( ! isset( $buckets[ $norm ] ) ) {
+					$buckets[ $norm ] = [];
+					$labels[ $norm ]  = $val;
+				}
+				$buckets[ $norm ][] = $pid;
+			}
+
+			$duplicate_count = 0;
+			$groups          = [];
+
+			foreach ( $buckets as $norm => $pids ) {
+				$cnt = count( $pids );
+				if ( $cnt > 1 ) {
+					$duplicate_count += ( $cnt - 1 );
+					if ( count( $groups ) < 30 ) {
+						$groups[] = [
+							'title'    => $labels[ $norm ],
+							'count'    => $cnt,
+							'post_ids' => array_slice( $pids, 0, 12 ),
+						];
+					}
+				}
+			}
+
+			return [
+				'scanned_titled'  => $scanned_titled,
+				'duplicate_count' => $duplicate_count,
+				'groups'          => $groups,
+			];
+		}
+
+		/**
+		 * Build Before vs After diff map for previewing AI JSON changes against AWE SEO / Yoast / Rank Math / AIOSEO.
+		 *
+		 * @param array $parsed Sanitized payload from parse_ai_json().
+		 * @return array
+		 */
+		public static function build_preview_diff( $parsed ) {
+			$settings_diff = [];
+			if ( ! empty( $parsed['site_settings'] ) && is_array( $parsed['site_settings'] ) ) {
+				$current = AWE_SEO::get_settings();
+				foreach ( array_keys( $parsed['site_settings'] ) as $sk ) {
+					$settings_diff[ $sk ] = isset( $current[ $sk ] ) ? (string) $current[ $sk ] : '';
+				}
+			}
+
+			$posts_diff = [];
+			if ( ! empty( $parsed['posts'] ) && is_array( $parsed['posts'] ) ) {
+				foreach ( $parsed['posts'] as $item ) {
+					$pid  = isset( $item['id'] ) ? absint( $item['id'] ) : 0;
+					$post = $pid > 0 ? get_post( $pid ) : null;
+					if ( ! ( $post instanceof WP_Post ) || 'attachment' === $post->post_type || ! current_user_can( 'edit_post', $pid ) ) {
+						continue;
+					}
+
+					$source    = 'None';
+					$cur_title = '';
+					$cur_desc  = '';
+
+					$awe_t = trim( (string) get_post_meta( $pid, '_awe_seo_title', true ) );
+					$awe_d = trim( (string) get_post_meta( $pid, '_awe_seo_description', true ) );
+
+					if ( '' !== $awe_t || '' !== $awe_d ) {
+						$source    = 'AWE SEO';
+						$cur_title = $awe_t;
+						$cur_desc  = $awe_d;
+					} else {
+						$sources = [
+							[
+								'label' => 'Yoast SEO',
+								't'     => [ '_yoast_wpseo_title' ],
+								'd'     => [ '_yoast_wpseo_metadesc' ],
+							],
+							[
+								'label' => 'Rank Math',
+								't'     => [ 'rank_math_title' ],
+								'd'     => [ 'rank_math_description' ],
+							],
+							[
+								'label' => 'AIOSEO',
+								't'     => [ '_aioseo_title', '_aioseop_title' ],
+								'd'     => [ '_aioseo_description', '_aioseop_description' ],
+							],
+						];
+
+						foreach ( $sources as $src ) {
+							$found_t = '';
+							$found_d = '';
+							foreach ( $src['t'] as $tk ) {
+								$val = trim( (string) get_post_meta( $pid, $tk, true ) );
+								if ( '' !== $val ) {
+									$found_t = $val;
+									break;
+								}
+							}
+							foreach ( $src['d'] as $dk ) {
+								$val = trim( (string) get_post_meta( $pid, $dk, true ) );
+								if ( '' !== $val ) {
+									$found_d = $val;
+									break;
+								}
+							}
+
+							if ( '' !== $found_t || '' !== $found_d ) {
+								$source    = $src['label'];
+								$cur_title = ( class_exists( 'AWE_SEO_Importer' ) && '' !== $found_t )
+									? AWE_SEO_Importer::resolve_template_vars( $found_t, $post )
+									: $found_t;
+								$cur_desc  = ( class_exists( 'AWE_SEO_Importer' ) && '' !== $found_d )
+									? AWE_SEO_Importer::resolve_template_vars( $found_d, $post )
+									: $found_d;
+								break;
+							}
+						}
+					}
+
+					$posts_diff[ (string) $pid ] = [
+						'post_title'    => (string) $post->post_title,
+						'source'        => $source,
+						'current_title' => $cur_title,
+						'current_desc'  => $cur_desc,
+					];
+				}
+			}
+
+			$images_diff = [];
+			if ( ! empty( $parsed['images'] ) && is_array( $parsed['images'] ) ) {
+				foreach ( $parsed['images'] as $item ) {
+					$iid = isset( $item['id'] ) ? absint( $item['id'] ) : 0;
+					if ( $iid <= 0 || ! wp_attachment_is_image( $iid ) || ! current_user_can( 'edit_post', $iid ) ) {
+						continue;
+					}
+					$attached_file = (string) get_post_meta( $iid, '_wp_attached_file', true );
+					$img_post      = get_post( $iid );
+					$filename      = '' !== $attached_file ? wp_basename( $attached_file ) : ( $img_post instanceof WP_Post ? (string) $img_post->post_title : '' );
+
+					$images_diff[ (string) $iid ] = [
+						'filename'           => $filename,
+						'current_alt'        => trim( (string) get_post_meta( $iid, '_wp_attachment_image_alt', true ) ),
+						'current_decorative' => ( '1' === (string) get_post_meta( $iid, '_awe_seo_decorative', true ) ),
+					];
+				}
+			}
+
+			return [
+				'site_settings' => $settings_diff,
+				'posts'         => $posts_diff,
+				'images'        => $images_diff,
+			];
+		}
+
+		/**
+		 * AJAX endpoint to fetch current Before values for Live Changes Preview diffing.
+		 *
+		 * @return void
+		 */
+		public function ajax_preview_diff() {
+			check_ajax_referer( 'awe_seo_ai_nonce', 'nonce' );
+
+			if ( ! current_user_can( 'manage_options' ) ) {
+				wp_send_json_error( [ 'message' => esc_html__( 'Unauthorized access.', 'awe-seo' ) ], 403 );
+			}
+
+			$raw    = isset( $_POST['payload'] ) ? wp_unslash( (string) $_POST['payload'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$parsed = self::parse_ai_json( $raw );
+
+			if ( is_wp_error( $parsed ) ) {
+				wp_send_json_error( [ 'message' => esc_html( $parsed->get_error_message() ) ], 400 );
+			}
+
+			wp_send_json_success( self::build_preview_diff( $parsed ) );
+		}
+
+		/**
+		 * Normalize an internal URL or relative path into a comparable lowercase slug path.
+		 *
+		 * @param string $url       Raw href or Elementor URL.
+		 * @param string $home_host Lowercase site host.
+		 * @return string Empty string for external/empty/non-HTTP links.
+		 */
+		private static function normalize_internal_path( $url, $home_host ) {
+			$url = trim( html_entity_decode( (string) $url, ENT_QUOTES, 'UTF-8' ) );
+			if ( '' === $url || 0 === strpos( $url, '#' ) || 0 === stripos( $url, 'mailto:' ) || 0 === stripos( $url, 'tel:' ) || 0 === stripos( $url, 'javascript:' ) ) {
+				return '';
+			}
+
+			$parsed = wp_parse_url( $url );
+			if ( ! is_array( $parsed ) ) {
+				return '';
+			}
+
+			if ( ! empty( $parsed['host'] ) ) {
+				$url_host = strtolower( (string) $parsed['host'] );
+				if ( '' !== $home_host && $url_host !== $home_host ) {
+					return '';
+				}
+			}
+
+			$path = isset( $parsed['path'] ) ? (string) $parsed['path'] : '';
+			return trim( strtolower( $path ), '/' );
+		}
+
+		/**
+		 * Extract internal link paths from HTML content and Elementor JSON data.
+		 *
+		 * @param string $chunk     Raw content or JSON string.
+		 * @param string $home_host Lowercase site host.
+		 * @param string $self_path Current post path to exclude self-links.
+		 * @return array
+		 */
+		private static function extract_internal_paths_from_chunk( $chunk, $home_host, $self_path = '' ) {
+			$chunk = (string) $chunk;
+			if ( '' === $chunk ) {
+				return [];
+			}
+
+			$unescaped = str_replace( '\/', '/', $chunk );
+			$paths     = [];
+
+			if ( preg_match_all( '/href\s*=\s*["\']([^"\']+)["\']/i', $unescaped, $m1 ) ) {
+				foreach ( $m1[1] as $raw ) {
+					$p = self::normalize_internal_path( $raw, $home_host );
+					if ( '' !== $p && $p !== $self_path ) {
+						$paths[ $p ] = true;
+					}
+				}
+			}
+
+			if ( preg_match_all( '/"url"\s*:\s*"([^"]+)"/i', $unescaped, $m2 ) ) {
+				foreach ( $m2[1] as $raw ) {
+					$p = self::normalize_internal_path( $raw, $home_host );
+					if ( '' !== $p && $p !== $self_path ) {
+						$paths[ $p ] = true;
+					}
+				}
+			}
+
+			return array_keys( $paths );
+		}
+
+		/**
+		 * Find potential orphan pages (0 incoming internal links across content, Elementor templates, and menus).
+		 *
+		 * @param int $limit Max published posts to inspect.
+		 * @return array
+		 */
+		public static function find_orphan_pages( $limit = 250 ) {
+			$limit      = max( 1, absint( $limit ) );
+			$post_types = AWE_SEO::get_indexable_post_types();
+			if ( empty( $post_types ) ) {
+				return [
+					'scanned_posts' => 0,
+					'capped'        => false,
+					'orphan_count'  => 0,
+					'orphans'       => [],
+					'note'          => __( 'Checked post content, Elementor templates, and navigation menus. Verify dynamic listings or theme widgets before editing.', 'awe-seo' ),
+				];
+			}
+
+			$raw_ids = get_posts(
+				[
+					'post_type'      => $post_types,
+					'post_status'    => 'publish',
+					'posts_per_page' => $limit + 1,
+					'orderby'        => 'date',
+					'order'          => 'DESC',
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+				]
+			);
+
+			$raw_ids  = is_array( $raw_ids ) ? $raw_ids : [];
+			$capped   = count( $raw_ids ) > $limit;
+			$post_ids = array_slice( $raw_ids, 0, $limit );
+
+			$home_host = strtolower( (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ) );
+			$front_id  = ( 'page' === get_option( 'show_on_front' ) ) ? absint( get_option( 'page_on_front' ) ) : 0;
+			$blog_id   = absint( get_option( 'page_for_posts', 0 ) );
+
+			$candidates   = [];
+			$linked_paths = [];
+			$linked_ids   = [];
+
+			foreach ( $post_ids as $pid ) {
+				$pid  = absint( $pid );
+				$post = get_post( $pid );
+				if ( ! ( $post instanceof WP_Post ) ) {
+					continue;
+				}
+
+				$url       = (string) get_permalink( $pid );
+				$self_path = self::normalize_internal_path( $url, $home_host );
+
+				// Collect outbound internal links from post content and Elementor JSON.
+				$chunks = [ (string) $post->post_content ];
+				$el     = get_post_meta( $pid, '_elementor_data', true );
+				if ( is_string( $el ) && '' !== $el ) {
+					$chunks[] = $el;
+				}
+				foreach ( $chunks as $ch ) {
+					foreach ( self::extract_internal_paths_from_chunk( $ch, $home_host, $self_path ) as $lp ) {
+						$linked_paths[ $lp ] = true;
+					}
+				}
+
+				// Exclude homepage, blog archive, and noindex utility pages from orphan candidates.
+				if ( $pid === $front_id || $pid === $blog_id || '1' === (string) get_post_meta( $pid, '_awe_seo_noindex', true ) ) {
+					continue;
+				}
+
+				$candidates[ $pid ] = [
+					'id'       => $pid,
+					'title'    => (string) $post->post_title,
+					'type'     => (string) $post->post_type,
+					'url'      => $url,
+					'path'     => $self_path,
+					'edit_url' => function_exists( 'get_edit_post_link' ) ? (string) get_edit_post_link( $pid, 'raw' ) : '',
+				];
+			}
+
+			// Include links from Elementor header/footer/global templates to prevent false positives.
+			$tpl_ids = get_posts(
+				[
+					'post_type'      => 'elementor_library',
+					'post_status'    => 'publish',
+					'posts_per_page' => 50,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+				]
+			);
+			if ( is_array( $tpl_ids ) ) {
+				foreach ( $tpl_ids as $tid ) {
+					$tpl = get_post( absint( $tid ) );
+					if ( ! ( $tpl instanceof WP_Post ) ) {
+						continue;
+					}
+					$tpl_chunks = [ (string) $tpl->post_content ];
+					$tpl_el     = get_post_meta( absint( $tid ), '_elementor_data', true );
+					if ( is_string( $tpl_el ) && '' !== $tpl_el ) {
+						$tpl_chunks[] = $tpl_el;
+					}
+					foreach ( $tpl_chunks as $ch ) {
+						foreach ( self::extract_internal_paths_from_chunk( $ch, $home_host, '' ) as $lp ) {
+							$linked_paths[ $lp ] = true;
+						}
+					}
+				}
+			}
+
+			// Include WordPress navigation menus to prevent false positives.
+			if ( function_exists( 'wp_get_nav_menus' ) && function_exists( 'wp_get_nav_menu_items' ) ) {
+				$menus = wp_get_nav_menus();
+				if ( is_array( $menus ) ) {
+					foreach ( $menus as $menu ) {
+						$items = wp_get_nav_menu_items( $menu );
+						if ( ! is_array( $items ) ) {
+							continue;
+						}
+						foreach ( $items as $m_item ) {
+							if ( ! empty( $m_item->object_id ) && 'custom' !== ( $m_item->type ?? '' ) ) {
+								$linked_ids[ absint( $m_item->object_id ) ] = true;
+							}
+							if ( ! empty( $m_item->url ) ) {
+								$mp = self::normalize_internal_path( (string) $m_item->url, $home_host );
+								if ( '' !== $mp ) {
+									$linked_paths[ $mp ] = true;
+								}
+							}
+						}
+					}
+				}
+			}
+
+			$orphans = [];
+			foreach ( $candidates as $pid => $cand ) {
+				if ( isset( $linked_ids[ $pid ] ) ) {
+					continue;
+				}
+				if ( '' !== $cand['path'] && isset( $linked_paths[ $cand['path'] ] ) ) {
+					continue;
+				}
+				$orphans[] = [
+					'id'       => $cand['id'],
+					'title'    => $cand['title'],
+					'type'     => $cand['type'],
+					'url'      => $cand['url'],
+					'edit_url' => $cand['edit_url'],
+				];
+			}
+
+			return [
+				'scanned_posts' => count( $post_ids ),
+				'capped'        => $capped,
+				'orphan_count'  => count( $orphans ),
+				'orphans'       => array_slice( $orphans, 0, 50 ),
+				'note'          => __( 'Checked post content, Elementor templates, and navigation menus. Verify dynamic listings or theme widgets before editing.', 'awe-seo' ),
+			];
+		}
+
+		/**
+		 * Normalize a title/category label strictly for exact overlap detection (strips brand suffix).
+		 *
+		 * @param string $text Input title.
+		 * @return string
+		 */
+		private static function normalize_overlap_key( $text ) {
+			$text = trim( html_entity_decode( wp_strip_all_tags( (string) $text ), ENT_QUOTES, 'UTF-8' ) );
+			if ( '' === $text ) {
+				return '';
+			}
+			// Strip trailing brand separator segment (e.g. " | Brand", " - Brand").
+			$parts = preg_split( '/\s*(?:\||—|–|\s-\s)\s*/u', $text );
+			if ( is_array( $parts ) && ! empty( $parts[0] ) ) {
+				$text = $parts[0];
+			}
+			$text = function_exists( 'mb_strtolower' ) ? mb_strtolower( $text, 'UTF-8' ) : strtolower( $text );
+			$text = preg_replace( '/[^\p{L}\p{N}]+/u', ' ', $text );
+			return trim( preg_replace( '/\s+/u', ' ', (string) $text ) );
+		}
+
+		/**
+		 * Flag exact normalized WooCommerce product_cat vs product title overlaps (informational only).
+		 *
+		 * @param int $limit Max published products to check.
+		 * @return array
+		 */
+		public static function find_wc_category_product_overlaps( $limit = 500 ) {
+			if ( ! function_exists( 'taxonomy_exists' ) || ! taxonomy_exists( 'product_cat' ) || ! function_exists( 'post_type_exists' ) || ! post_type_exists( 'product' ) ) {
+				return [
+					'active'        => false,
+					'overlap_count' => 0,
+					'overlaps'      => [],
+				];
+			}
+
+			$terms = function_exists( 'get_terms' ) ? get_terms(
+				[
+					'taxonomy'   => 'product_cat',
+					'hide_empty' => true,
+					'number'     => 200,
+				]
+			) : [];
+
+			if ( is_wp_error( $terms ) || ! is_array( $terms ) || empty( $terms ) ) {
+				return [
+					'active'        => true,
+					'overlap_count' => 0,
+					'overlaps'      => [],
+				];
+			}
+
+			$cat_map = [];
+			foreach ( $terms as $term ) {
+				if ( ! is_object( $term ) || empty( $term->name ) ) {
+					continue;
+				}
+				$norm = self::normalize_overlap_key( (string) $term->name );
+				if ( '' !== $norm && ! isset( $cat_map[ $norm ] ) ) {
+					$cat_map[ $norm ] = [
+						'id'   => isset( $term->term_id ) ? absint( $term->term_id ) : 0,
+						'name' => (string) $term->name,
+					];
+				}
+			}
+
+			if ( empty( $cat_map ) ) {
+				return [
+					'active'        => true,
+					'overlap_count' => 0,
+					'overlaps'      => [],
+				];
+			}
+
+			$prod_ids = get_posts(
+				[
+					'post_type'      => 'product',
+					'post_status'    => 'publish',
+					'posts_per_page' => max( 1, absint( $limit ) ),
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+				]
+			);
+
+			$overlaps = [];
+			if ( is_array( $prod_ids ) ) {
+				foreach ( $prod_ids as $pid ) {
+					$pid       = absint( $pid );
+					$seo_title = trim( (string) get_post_meta( $pid, '_awe_seo_title', true ) );
+					$post_obj  = get_post( $pid );
+					$raw_name  = $post_obj instanceof WP_Post ? (string) $post_obj->post_title : '';
+
+					$keys = array_unique(
+						array_filter(
+							[
+								'' !== $seo_title ? self::normalize_overlap_key( $seo_title ) : '',
+								'' !== $raw_name ? self::normalize_overlap_key( $raw_name ) : '',
+							]
+						)
+					);
+
+					foreach ( $keys as $k ) {
+						if ( isset( $cat_map[ $k ] ) ) {
+							$overlaps[] = [
+								'category_id'   => $cat_map[ $k ]['id'],
+								'category_name' => $cat_map[ $k ]['name'],
+								'product_id'    => $pid,
+								'product_title' => '' !== $seo_title ? $seo_title : $raw_name,
+							];
+							break;
+						}
+					}
+				}
+			}
+
+			return [
+				'active'        => true,
+				'overlap_count' => count( $overlaps ),
+				'overlaps'      => array_slice( $overlaps, 0, 30 ),
+			];
+		}
+
+		/**
+		 * Run all on-demand deep technical checks without touching the 0-100 score.
+		 *
+		 * @return array
+		 */
+		public static function run_deep_audit() {
+			$post_types = AWE_SEO::get_indexable_post_types();
+
+			return [
+				'duplicates'  => self::find_duplicate_titles( $post_types, 2000 ),
+				'orphans'     => self::find_orphan_pages( 250 ),
+				'wc_overlaps' => self::find_wc_category_product_overlaps( 500 ),
+			];
+		}
+
+		/**
+		 * AJAX endpoint for on-demand Deep Site Audit (duplicates, orphans, WooCommerce overlaps).
+		 *
+		 * @return void
+		 */
+		public function ajax_deep_audit() {
+			check_ajax_referer( 'awe_seo_ai_nonce', 'nonce' );
+
+			if ( ! current_user_can( 'manage_options' ) ) {
+				wp_send_json_error( [ 'message' => esc_html__( 'Unauthorized access.', 'awe-seo' ) ], 403 );
+			}
+
+			wp_send_json_success( self::run_deep_audit() );
+		}
+
+		/**
 		 * AJAX endpoint to recalculate live Technical SEO Health Score.
 		 *
 		 * @return void
@@ -926,22 +1628,21 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 				'detail' => $alt_detail,
 			];
 
-			// 3. Unique SEO Titles — zero freebies when pages lack custom titles (10 pts).
-			$dupes = 0;
-			foreach ( $title_counts as $cnt ) {
-				if ( $cnt > 1 ) {
-					$dupes += ( $cnt - 1 );
-				}
-			}
-			if ( $total_posts > 0 && 0 === $titled_posts ) {
+			// 3. Unique SEO Titles (uses fast $wpdb query across up to 2,000 published posts/products; 10 pts).
+			$dup_report   = self::find_duplicate_titles( $post_types, 2000 );
+			$dupes        = (int) $dup_report['duplicate_count'];
+			$titled_total = (int) $dup_report['scanned_titled'];
+			$denom_posts  = max( $total_posts, $titled_total );
+
+			if ( $denom_posts > 0 && 0 === $titled_total ) {
 				$uniq_pts    = 0;
 				$uniq_detail = __( 'No custom SEO titles configured yet.', 'awe-seo' );
 			} else {
-				$base_uniq   = $total_posts > 0 ? (int) round( ( $titled_posts / $total_posts ) * 10 ) : 10;
+				$base_uniq   = $denom_posts > 0 ? (int) round( ( $titled_total / $denom_posts ) * 10 ) : 10;
 				$uniq_pts    = max( 0, $base_uniq - ( $dupes * 5 ) );
 				$uniq_detail = 0 === $dupes
-					? sprintf( __( '%1$d / %2$d pages have unique custom SEO titles.', 'awe-seo' ), $titled_posts, $total_posts )
-					: sprintf( __( '%d duplicate SEO title(s) detected.', 'awe-seo' ), $dupes );
+					? sprintf( __( '%1$d / %2$d pages have unique custom SEO titles.', 'awe-seo' ), $titled_total, $denom_posts )
+					: sprintf( __( '%d duplicate SEO title(s) detected across published items.', 'awe-seo' ), $dupes );
 			}
 			$checks[] = [
 				'label'  => __( 'Unique SEO Titles (No Duplicates)', 'awe-seo' ),

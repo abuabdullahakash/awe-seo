@@ -16,13 +16,13 @@ Never block, fail, or stall waiting for paid APIs when the user prefers zero-cos
 ## 2. High-Value Query Prioritization
 
 When approved to spend API credits, keep calls lean:
-- **Homepage & Core Service Pages First:** Research the 1–3 highest-intent commercial keywords (for example, `custom wordpress plugin developer`, `elementor ecommerce development`).
+- **Homepage & Core Service Pages First:** Research the 1-3 highest-intent commercial keywords (for example, `custom wordpress plugin developer`, `elementor ecommerce development`).
 - **One Primary Keyword Family per URL:** Assign distinct search intent to each page so `Home`, `About`, `Services`, and CPT detail pages never compete for the same SERP query.
 - **Skip Low-Value Utility Pages:** Do not spend keyword API credits on `Contact`, privacy policy, or individual media `alt` entries.
 
 ## 3. Turning SERP Data into High-CTR Titles & Descriptions
 
-1. **Match Search Intent:** Inspect the top 3–5 ranking titles for the target query—note whether Google rewards service-led, portfolio-led, or comparison-led framing.
-2. **Front-Load Primary Keyword + Value:** Place the primary keyword in the first half of the `50–60` char `seo_title`, followed by a differentiator or brand (`| Brand Name`).
-3. **Avoid Keyword Stuffing:** Write natural `130–155` char `seo_description` snippets featuring concrete proof already present in the Audit JSON (for example, feature specs, tech stack, location, or compliance status).
+1. **Match Search Intent:** Inspect the top 3-5 ranking titles for the target query, noting whether Google rewards service-led, portfolio-led, or comparison-led framing.
+2. **Front-Load Primary Keyword + Value:** Place the primary keyword in the first half of the `50-60` char `seo_title`, followed by a differentiator or brand (`| Brand Name`).
+3. **Avoid Keyword Stuffing:** Write natural `130-155` char `seo_description` snippets featuring concrete proof already present in the Audit JSON (for example, feature specs, tech stack, location, or compliance status).
 4. **Never Invent Metrics:** Only include numbers, metrics, or claims verified in the Audit JSON or live tool response.
