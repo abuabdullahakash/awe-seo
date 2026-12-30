@@ -74,11 +74,12 @@ if ( ! class_exists( 'AWE_SEO_Importer' ) ) {
 				}
 
 				$placeholders = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
-				$sql          = $wpdb->prepare(
-					"SELECT COUNT(DISTINCT pm.post_id) FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE p.post_type != 'revision' AND p.post_status IN ('publish','draft','private','future') AND pm.meta_key IN ({$placeholders}) AND pm.meta_value != ''",
-					...$keys
+				$count        = (int) $wpdb->get_var(
+					$wpdb->prepare(
+						"SELECT COUNT(DISTINCT pm.post_id) FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE p.post_type != 'revision' AND p.post_status IN ('publish','draft','private','future') AND pm.meta_key IN ({$placeholders}) AND pm.meta_value != ''",
+						...$keys
+					)
 				);
-				$count        = (int) $wpdb->get_var( $sql );
 
 				$result[ $slug ] = [
 					'slug'  => $slug,

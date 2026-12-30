@@ -672,11 +672,15 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 										$sum        = $entry['summary'];
 										$rolled     = ! empty( $entry['rolled_back'] );
 										$meta_parts = [
+											/* translators: %d: Number of global site settings updated in this batch. */
 											sprintf( __( '%d setting(s)', 'awe-seo' ), (int) $sum['settings'] ),
+											/* translators: %d: Number of posts/pages updated in this batch. */
 											sprintf( __( '%d post(s)', 'awe-seo' ), (int) $sum['posts'] ),
+											/* translators: %d: Number of image alt texts updated in this batch. */
 											sprintf( __( '%d image(s)', 'awe-seo' ), (int) $sum['images'] ),
 										];
 										if ( ! empty( $sum['decorative'] ) ) {
+											/* translators: %d: Number of images marked decorative in this batch. */
 											$meta_parts[] = sprintf( __( '%d decorative', 'awe-seo' ), (int) $sum['decorative'] );
 										}
 										?>
@@ -775,11 +779,19 @@ if ( ! class_exists( 'AWE_SEO_Settings' ) ) {
 								<div class="awe-import-item <?php echo $cnt > 0 ? 'has-data' : ''; ?>" data-source="<?php echo esc_attr( $src['slug'] ); ?>">
 									<div class="awe-import-item-head">
 										<h3><?php echo esc_html( $src['label'] ); ?></h3>
-										<span class="awe-import-count"><?php echo esc_html( sprintf( _n( '%d post found', '%d posts found', $cnt, 'awe-seo' ), $cnt ) ); ?></span>
+										<?php
+										/* translators: %d: Number of posts containing importable metadata for this SEO plugin. */
+										$import_count_label = sprintf( _n( '%d post found', '%d posts found', $cnt, 'awe-seo' ), $cnt );
+										?>
+										<span class="awe-import-count"><?php echo esc_html( $import_count_label ); ?></span>
 									</div>
 									<p class="description"><?php esc_html_e( 'Imports SEO Title, Meta Description, Canonical URL, and Noindex state (resolves common title template tags automatically).', 'awe-seo' ); ?></p>
+									<?php
+									/* translators: %s: Source SEO plugin name (e.g. Yoast SEO, Rank Math SEO). */
+									$import_btn_label = sprintf( __( 'Import from %s', 'awe-seo' ), $src['label'] );
+									?>
 									<button type="button" class="button <?php echo $cnt > 0 ? 'button-primary' : 'button-secondary'; ?> awe-import-run-btn" data-source="<?php echo esc_attr( $src['slug'] ); ?>" <?php disabled( 0 === $cnt ); ?>>
-										<?php echo esc_html( sprintf( __( 'Import from %s', 'awe-seo' ), $src['label'] ) ); ?>
+										<?php echo esc_html( $import_btn_label ); ?>
 									</button>
 								</div>
 							<?php endforeach; ?>

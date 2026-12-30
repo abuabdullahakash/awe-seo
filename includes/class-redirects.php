@@ -62,8 +62,8 @@ if ( ! class_exists( 'AWE_SEO_Redirects' ) ) {
 			$rules = [];
 
 			foreach ( $from_list as $idx => $raw_from ) {
-				$from = self::normalize_path( wp_unslash( (string) $raw_from ) );
-				$to   = self::sanitize_target( isset( $to_list[ $idx ] ) ? wp_unslash( (string) $to_list[ $idx ] ) : '' );
+				$from = self::normalize_path( (string) $raw_from );
+				$to   = self::sanitize_target( isset( $to_list[ $idx ] ) ? (string) $to_list[ $idx ] : '' );
 				$code = isset( $code_list[ $idx ] ) ? absint( $code_list[ $idx ] ) : 301;
 				$code = in_array( $code, [ 301, 302 ], true ) ? $code : 301;
 
@@ -154,10 +154,12 @@ if ( ! class_exists( 'AWE_SEO_Redirects' ) ) {
 				wp_die( esc_html__( 'Unauthorized access.', 'awe-seo' ), 403 );
 			}
 
-			$raw_rules = isset( $_POST['awe_redirects'] ) && is_array( $_POST['awe_redirects'] ) ? $_POST['awe_redirects'] : []; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			$raw_rules = isset( $_POST['awe_redirects'] ) && is_array( $_POST['awe_redirects'] )
+				? map_deep( wp_unslash( $_POST['awe_redirects'] ), 'sanitize_text_field' )
+				: [];
 			$clean     = self::sanitize_rules( $raw_rules );
 
-			update_option( AWE_SEO_REDIRECTS_OPTION, $clean, 'no' );
+			update_option( AWE_SEO_REDIRECTS_OPTION, $clean, 'yes' );
 
 			$redirect_url = add_query_arg(
 				[

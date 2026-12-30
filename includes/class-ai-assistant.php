@@ -908,11 +908,13 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 			if ( is_object( $wpdb ) && method_exists( $wpdb, 'prepare' ) && method_exists( $wpdb, 'get_results' ) && ! empty( $wpdb->postmeta ) && ! empty( $wpdb->posts ) ) {
 				$placeholders = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
 				$args         = array_merge( $post_types, [ $limit ] );
-				$sql          = $wpdb->prepare(
-					"SELECT pm.post_id, pm.meta_value FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE p.post_status = 'publish' AND p.post_type IN ({$placeholders}) AND pm.meta_key = '_awe_seo_title' AND pm.meta_value != '' ORDER BY pm.post_id DESC LIMIT %d",
-					...$args
+				$db_rows      = $wpdb->get_results(
+					$wpdb->prepare(
+						"SELECT pm.post_id, pm.meta_value FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE p.post_status = 'publish' AND p.post_type IN ({$placeholders}) AND pm.meta_key = '_awe_seo_title' AND pm.meta_value != '' ORDER BY pm.post_id DESC LIMIT %d",
+						...$args
+					),
+					ARRAY_A
 				);
-				$db_rows      = $wpdb->get_results( $sql, ARRAY_A );
 				if ( is_array( $db_rows ) ) {
 					$rows = $db_rows;
 				}
@@ -1579,9 +1581,13 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 			$cov_pts = $total_posts > 0
 				? (int) round( ( ( $optimal_posts + ( 0.5 * $partial_posts ) ) / $total_posts ) * 25 )
 				: 25;
-			$cov_detail = 0 === $partial_posts
-				? sprintf( __( '%1$d / %2$d indexable pages have optimal custom SEO (30-65 title, 110-165 desc).', 'awe-seo' ), $optimal_posts, $total_posts )
-				: sprintf( __( '%1$d / %2$d pages optimal; %3$d outside target SERP length.', 'awe-seo' ), $optimal_posts, $total_posts, $partial_posts );
+			if ( 0 === $partial_posts ) {
+				/* translators: 1: Optimal pages count, 2: Total indexable pages count. */
+				$cov_detail = sprintf( __( '%1$d / %2$d indexable pages have optimal custom SEO (30-65 title, 110-165 desc).', 'awe-seo' ), $optimal_posts, $total_posts );
+			} else {
+				/* translators: 1: Optimal pages count, 2: Total indexable pages count, 3: Pages outside target SERP length. */
+				$cov_detail = sprintf( __( '%1$d / %2$d pages optimal; %3$d outside target SERP length.', 'awe-seo' ), $optimal_posts, $total_posts, $partial_posts );
+			}
 			$checks[] = [
 				'label'  => __( 'Posts & CPTs Custom SEO Coverage', 'awe-seo' ),
 				'status' => $cov_pts >= 23 ? 'pass' : ( $cov_pts >= 12 ? 'warn' : 'fail' ),
@@ -1617,9 +1623,13 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 				}
 			}
 			$alt_pts    = $countable_imgs > 0 ? (int) round( ( $alt_imgs / $countable_imgs ) * 15 ) : 15;
-			$alt_detail = $decorative_imgs > 0
-				? sprintf( __( '%1$d / %2$d informative images have descriptive alt text (%3$d decorative skipped).', 'awe-seo' ), $alt_imgs, $countable_imgs, $decorative_imgs )
-				: sprintf( __( '%1$d / %2$d images have descriptive alt text.', 'awe-seo' ), $alt_imgs, $countable_imgs );
+			if ( $decorative_imgs > 0 ) {
+				/* translators: 1: Images with descriptive alt text, 2: Informative image count, 3: Decorative skipped image count. */
+				$alt_detail = sprintf( __( '%1$d / %2$d informative images have descriptive alt text (%3$d decorative skipped).', 'awe-seo' ), $alt_imgs, $countable_imgs, $decorative_imgs );
+			} else {
+				/* translators: 1: Images with descriptive alt text, 2: Total image count. */
+				$alt_detail = sprintf( __( '%1$d / %2$d images have descriptive alt text.', 'awe-seo' ), $alt_imgs, $countable_imgs );
+			}
 			$checks[] = [
 				'label'  => __( 'Media Library Alt Text Coverage', 'awe-seo' ),
 				'status' => $alt_pts >= 14 ? 'pass' : ( $alt_pts >= 8 ? 'warn' : 'fail' ),
@@ -1640,9 +1650,13 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 			} else {
 				$base_uniq   = $denom_posts > 0 ? (int) round( ( $titled_total / $denom_posts ) * 10 ) : 10;
 				$uniq_pts    = max( 0, $base_uniq - ( $dupes * 5 ) );
-				$uniq_detail = 0 === $dupes
-					? sprintf( __( '%1$d / %2$d pages have unique custom SEO titles.', 'awe-seo' ), $titled_total, $denom_posts )
-					: sprintf( __( '%d duplicate SEO title(s) detected across published items.', 'awe-seo' ), $dupes );
+				if ( 0 === $dupes ) {
+					/* translators: 1: Pages with unique custom SEO titles, 2: Total pages checked. */
+					$uniq_detail = sprintf( __( '%1$d / %2$d pages have unique custom SEO titles.', 'awe-seo' ), $titled_total, $denom_posts );
+				} else {
+					/* translators: %d: Duplicate SEO title count. */
+					$uniq_detail = sprintf( __( '%d duplicate SEO title(s) detected across published items.', 'awe-seo' ), $dupes );
+				}
 			}
 			$checks[] = [
 				'label'  => __( 'Unique SEO Titles (No Duplicates)', 'awe-seo' ),
@@ -1664,14 +1678,18 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 			$ht_pts   = ( '' === $eff_htitle ) ? 0 : ( ( $ht_len >= 30 && $ht_len <= 65 ) ? 5 : 2 );
 			$hd_pts   = ( '' === $eff_hdesc ) ? 0 : ( ( $hd_len >= 110 && $hd_len <= 165 ) ? 5 : 2 );
 			$home_pts = $ht_pts + $hd_pts;
+			if ( 10 === $home_pts ) {
+				/* translators: 1: Homepage title length in characters, 2: Homepage description length in characters. */
+				$home_detail = sprintf( __( 'Optimal lengths configured (%1$d title, %2$d desc chars).', 'awe-seo' ), $ht_len, $hd_len );
+			} else {
+				$home_detail = __( 'Configure Homepage Title (30-65) & Description (110-165).', 'awe-seo' );
+			}
 			$checks[] = [
 				'label'  => __( 'Homepage SEO Title & Description', 'awe-seo' ),
 				'status' => 10 === $home_pts ? 'pass' : ( $home_pts >= 5 ? 'warn' : 'fail' ),
 				'points' => $home_pts,
 				'max'    => 10,
-				'detail' => 10 === $home_pts
-					? sprintf( __( 'Optimal lengths configured (%1$d title, %2$d desc chars).', 'awe-seo' ), $ht_len, $hd_len )
-					: __( 'Configure Homepage Title (30-65) & Description (110-165).', 'awe-seo' ),
+				'detail' => $home_detail,
 			];
 
 			// 5. HTTPS Default Social Image (OG) — 10 explicit HTTPS, 5 Site Logo/Favicon fallback, 0 none.
@@ -1749,12 +1767,18 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 			// 9. Conflict-Free SEO Head Output (5 pts).
 			$conflict    = AWE_SEO::detect_conflicting_seo_plugin();
 			$no_conflict = ( false === $conflict );
-			$checks[]    = [
+			if ( $no_conflict ) {
+				$conflict_detail = __( 'No competing SEO plugins active.', 'awe-seo' );
+			} else {
+				/* translators: %s: Active conflicting SEO plugin name. */
+				$conflict_detail = sprintf( __( 'Paused due to %s.', 'awe-seo' ), $conflict );
+			}
+			$checks[] = [
 				'label'  => __( 'Conflict-Free SEO Head Output', 'awe-seo' ),
 				'status' => $no_conflict ? 'pass' : 'fail',
 				'points' => $no_conflict ? 5 : 0,
 				'max'    => 5,
-				'detail' => $no_conflict ? __( 'No competing SEO plugins active.', 'awe-seo' ) : sprintf( __( 'Paused due to %s.', 'awe-seo' ), $conflict ),
+				'detail' => $conflict_detail,
 			];
 
 			// 10. XML Sitemap & Archive Hygiene (5 pts).
@@ -1765,12 +1789,14 @@ if ( ! class_exists( 'AWE_SEO_AI_Assistant' ) ) {
 				}
 			}
 			$hyg_pts  = ( 3 === $hygiene_on ) ? 5 : ( 2 === $hygiene_on ? 3 : ( 1 === $hygiene_on ? 1 : 0 ) );
-			$checks[] = [
+			/* translators: %d: Number of active core hygiene protections out of 3. */
+			$hyg_detail = sprintf( __( '%d / 3 core hygiene protections active.', 'awe-seo' ), $hygiene_on );
+			$checks[]   = [
 				'label'  => __( 'XML Sitemap & Archive Hygiene', 'awe-seo' ),
 				'status' => 5 === $hyg_pts ? 'pass' : ( $hyg_pts >= 3 ? 'warn' : 'fail' ),
 				'points' => $hyg_pts,
 				'max'    => 5,
-				'detail' => sprintf( __( '%d / 3 core hygiene protections active.', 'awe-seo' ), $hygiene_on ),
+				'detail' => $hyg_detail,
 			];
 
 			$score = 0;

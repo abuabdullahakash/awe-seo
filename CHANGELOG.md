@@ -4,6 +4,13 @@ All notable changes to **AWE SEO** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.1] - 2026-12-30
+
+### Fixed & Improved
+- **WordPress.org Plugin Check (PCP) Compliance (`awe-seo.php`, `includes/class-ai-assistant.php`, `includes/class-settings.php`, `includes/class-importer.php`):** Added `/* translators: ... */` comments for all 15 placeholder gettext strings, removed the unused `Domain Path: /languages` header, and inlined `$wpdb->prepare()` calls directly inside `$wpdb->get_results()` and `$wpdb->get_var()`.
+- **Input Unslashing Boundary (`includes/class-redirects.php`):** Applied `map_deep( wp_unslash( $_POST['awe_redirects'] ), 'sanitize_text_field' )` directly at the `handle_save()` boundary and removed redundant inner `wp_unslash()` calls and `phpcs:ignore`.
+- **Frontend Performance (`awe-seo.php`, `includes/class-redirects.php`):** Changed `awe_seo_redirects` option autoload from `'no'` to `'yes'` so `maybe_redirect()` saves one DB query per frontend page load on sites without persistent object caching.
+
 ## [1.6.0] - 2026-12-29
 
 ### Added

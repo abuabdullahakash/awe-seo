@@ -3,7 +3,7 @@ Contributors: abuabdullahakash
 Tags: seo, meta tags, schema, open graph, redirects
 Requires at least: 5.8
 Tested up to: 7.2
-Stable tag: 1.6.0
+Stable tag: 1.6.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -58,6 +58,13 @@ Yes. Every bulk apply saves a non-autoloaded pre-batch snapshot (last 5 batches)
 
 == Changelog ==
 
+= 1.6.1 =
+* Added missing `translators:` comments for all `sprintf()` gettext strings across `includes/class-ai-assistant.php` and `includes/class-settings.php` for clean WordPress.org Plugin Check (PCP) compliance.
+* Moved `wp_unslash()` and `map_deep(..., 'sanitize_text_field')` directly to the `$_POST['awe_redirects']` input boundary in `includes/class-redirects.php`, removing redundant inner unslashing and `phpcs:ignore`.
+* Inlined `$wpdb->prepare()` directly inside `$wpdb->get_results()` and `$wpdb->get_var()` calls in `includes/class-ai-assistant.php` and `includes/class-importer.php`.
+* Removed unused `Domain Path: /languages` header from `awe-seo.php`.
+* Switched `awe_seo_redirects` option autoload to `'yes'` so frontend requests avoid an extra DB query when no object cache is enabled.
+
 = 1.6.0 =
 * Added **Before vs. After Diff Preview** (`includes/class-ai-assistant.php`, `assets/admin.js`, `assets/admin.css`): Live Changes Preview now fetches existing AWE SEO, Yoast SEO, Rank Math, and AIOSEO titles/descriptions (with template tag resolution), current settings, and current image alt/decorative states right next to proposed values.
 * Added **Page-by-Page Approve / Skip Checkboxes & Inline Post Editing**: check/uncheck any site setting, post, or image row (with Select All) and edit post SEO titles and meta descriptions inline with live character counts before clicking `Apply Approved Changes (N)`.
@@ -109,6 +116,9 @@ Yes. Every bulk apply saves a non-autoloaded pre-batch snapshot (last 5 batches)
 * Initial release with Settings API UI, SERP Preview Meta Box, `<head>` SEO output, JSON-LD Schema `@graph`, core XML Sitemap filtering, Auto-Conflict Guard, and 301 Redirect Manager.
 
 == Upgrade Notice ==
+
+= 1.6.1 =
+WordPress.org Plugin Check (PCP), security boundary, and frontend query polish: adds all translator comments, cleans redirect POST unslashing, inlines `$wpdb->prepare()`, removes unused `Domain Path`, and autoloads redirect rules to eliminate an extra frontend query.
 
 = 1.6.0 =
 Adds Before vs. After preview diffs (Yoast/Rank Math/AIOSEO aware), per-row Approve/Skip checkboxes with inline post editing, fast 2,000-item duplicate title checks, on-demand orphan page & WooCommerce overlap auditing, and WooCommerce variant alt context.
