@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AWE SEO
  * Description:       Zero-bloat WordPress technical SEO plugin with meta tags, Open Graph, JSON-LD Schema, XML sitemap hygiene, redirects, and live SEO audits.
- * Version:           1.6.1
+ * Version:           1.6.2
  * Requires at least: 5.8
  * Tested up to:      7.2
  * Requires PHP:      7.4
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AWE_SEO_VERSION', '1.6.1' );
+define( 'AWE_SEO_VERSION', '1.6.2' );
 define( 'AWE_SEO_FILE', __FILE__ );
 define( 'AWE_SEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AWE_SEO_URL', plugin_dir_url( __FILE__ ) );
@@ -55,8 +55,30 @@ if ( ! class_exists( 'AWE_SEO' ) ) {
 		private function __construct() {
 			add_action( 'plugins_loaded', [ $this, 'init' ], 20 );
 			add_filter( 'plugin_action_links_' . plugin_basename( AWE_SEO_FILE ), [ $this, 'add_action_links' ] );
+			add_filter( 'plugin_row_meta', [ $this, 'open_plugin_links_in_new_tab' ], 10, 2 );
 			add_action( 'update_option_' . AWE_SEO_OPTION, [ __CLASS__, 'flush_cache' ] );
 			add_action( 'add_option_' . AWE_SEO_OPTION, [ __CLASS__, 'flush_cache' ] );
+		}
+
+		/**
+		 * Open Author and Visit plugin site links in a new browser tab on plugins.php.
+		 *
+		 * @param array  $links Existing plugin row meta links.
+		 * @param string $file  Current plugin basename.
+		 * @return array
+		 */
+		public function open_plugin_links_in_new_tab( $links, $file ) {
+			if ( plugin_basename( AWE_SEO_FILE ) !== $file || ! is_array( $links ) ) {
+				return $links;
+			}
+
+			foreach ( $links as $index => $link ) {
+				if ( is_string( $link ) && false !== strpos( $link, '<a ' ) && false === strpos( $link, 'target=' ) ) {
+					$links[ $index ] = str_replace( '<a ', '<a target="_blank" rel="noopener noreferrer" ', $link );
+				}
+			}
+
+			return $links;
 		}
 
 		/**

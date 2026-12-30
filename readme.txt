@@ -3,7 +3,7 @@ Contributors: abuabdullahakash
 Tags: seo, meta tags, schema, open graph, redirects
 Requires at least: 5.8
 Tested up to: 7.2
-Stable tag: 1.6.1
+Stable tag: 1.6.2
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -57,6 +57,9 @@ Yes. Use `Settings > AWE SEO > Import / Migrate` to non-destructively copy title
 Yes. Every bulk apply saves a non-autoloaded pre-batch snapshot (last 5 batches) with a 1-click Rollback button. You can also edit image alt text inline or mark images as decorative (`alt=""`) right inside the preview table, and AWE SEO automatically skips images with `role="presentation"`, `role="none"`, or `aria-hidden="true"`.
 
 == Changelog ==
+
+= 1.6.2 =
+* UX: Made Author and Visit plugin site links on `plugins.php` open in a new tab (`target="_blank" rel="noopener noreferrer"`).
 
 = 1.6.1 =
 * Added missing `translators:` comments for all `sprintf()` gettext strings across `includes/class-ai-assistant.php` and `includes/class-settings.php` for clean WordPress.org Plugin Check (PCP) compliance.
